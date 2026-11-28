@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>WORLDTHIEF : Beyond the Rift</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#120e1a;--pan:#1e1828;--pan2:#2a2236;--line:#3e3450;--txt:#ece6f4;--m:#9a90aa;--ost:#a98cf8;--ald:#f07a6a;--gold:#f0c850}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
+.ost{color:var(--ost)}.ald{color:var(--ald)}.m{color:var(--m)}.small{font-size:12px;color:var(--m)}.stars{color:var(--gold)}
+#app{display:flex;flex-direction:column;height:100%}
+#mapwrap{flex:1;position:relative;overflow:auto;display:flex;align-items:center;justify-content:center;background:radial-gradient(#221a30,#0c0912)}
+#cv{image-rendering:pixelated;display:block;margin:auto;box-shadow:0 0 0 2px #000,0 8px 30px #000a;cursor:pointer}
+#bar{height:178px;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;padding:8px;background:var(--pan);border-top:2px solid var(--line)}
+.gp{display:flex;gap:10px;background:var(--pan2);border-radius:8px;padding:8px;border:2px solid var(--line)}
+#pO{border-color:#5a46a0}#pA{border-color:#a04040}.gp.r{flex-direction:row-reverse;text-align:right}
+.gp img{width:120px;height:120px;object-fit:cover;object-position:top;border-radius:6px;background:#0006;flex:none}
+.gp .c{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.nm{font-weight:700;font-size:15px}.funds{color:var(--gold);font-weight:700}.pal{font-size:12px;color:var(--m)}
+.meter{height:14px;background:#0008;border-radius:7px;overflow:hidden;position:relative;border:1px solid #000}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,#6a4ad0,#b29cf6);transition:width .3s}
+.meter b{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff8}
+.meter.full i{background:linear-gradient(90deg,#c9a020,#ffe680);animation:pulse 1s infinite}
+@keyframes pulse{50%{filter:brightness(1.4)}}
+.hidden{height:14px;border-radius:7px;background:repeating-linear-gradient(45deg,#3a2020,#3a2020 6px,#2a1818 6px,#2a1818 12px);text-align:center;font-size:11px;line-height:14px;color:#c08080}
+.pw{display:flex;gap:4px;margin-top:auto}
+button{font:inherit;color:var(--txt);background:#3a3050;border:1px solid #5a4c74;border-radius:6px;padding:5px 9px;cursor:pointer}
+button:hover:not(:disabled){background:#4c3f68}button:disabled{opacity:.35;cursor:default}
+.pw button{flex:1;font-size:12px;padding:4px}
+#mid{display:flex;flex-direction:column;gap:5px;background:var(--pan2);border-radius:8px;padding:8px;border:2px solid var(--line);min-width:0}
+#mid .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#info{flex:1;overflow:hidden;font-size:13px}#info .t{font-weight:700}
+#log{font-size:11px;color:var(--m);max-height:38px;overflow:hidden}
+#bend{background:#6a4ad0;border-color:#9a7af0;font-weight:700;padding:7px 14px}
+.tools button{padding:3px 7px;font-size:12px}
+#menu{position:absolute;display:none;flex-direction:column;gap:3px;z-index:5;background:#1a1424ee;padding:5px;border-radius:8px;border:2px solid #5a4c74}
+#menu button{text-align:left;min-width:110px}#menu .red{background:#7a2a2a}#menu .gold{background:#7a6020}
+#bubble{position:absolute;display:none;z-index:4;background:#1a1424f0;border:2px solid var(--gold);border-radius:8px;padding:4px 9px;font-size:13px;text-align:center;pointer-events:none;white-space:nowrap}
+#bubble:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top-color:var(--gold);border-bottom:0}
+#fullsay{position:absolute;right:12px;bottom:186px;z-index:6;background:#2a2040f4;border:2px solid var(--ost);border-radius:10px;padding:8px 12px;max-width:340px;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
+#fullsay.on{opacity:1;transform:none}
+#banner{position:fixed;left:0;right:0;top:40%;text-align:center;font-size:30px;font-weight:800;padding:14px;z-index:8;pointer-events:none;opacity:0;transition:opacity .3s;background:linear-gradient(90deg,transparent,#000c,transparent);letter-spacing:1px}
+#banner.on{opacity:1}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:20}.modal.on{display:flex}
+.box{background:var(--pan);border:2px solid var(--line);border-radius:12px;padding:18px;max-width:94vw;max-height:92vh;overflow:auto}
+h2{margin:0 0 10px}
+#prod .row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+#prod .row:hover{background:#3a3050;border-color:#5a4c74}#prod .row.no{opacity:.4;cursor:default}
+#prod canvas{width:40px;height:40px;image-rendering:pixelated}
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:820px}
+.setup label{display:block;font-size:12px;color:var(--m);margin-top:8px}
+select{font:inherit;width:100%;background:#2a2236;color:var(--txt);border:1px solid #5a4c74;border-radius:6px;padding:5px}
+.gs{display:flex;gap:10px;margin-top:6px}.gs img{width:110px;height:110px;object-fit:cover;object-position:top;border-radius:8px;background:#0006}.gs div{font-size:12px;color:#cfc6dc}
+.fx{position:fixed;inset:0;z-index:30;display:none;pointer-events:none}.fx.on{display:block}
+#powerfx{background:#0008}
+#powerfx .band{position:absolute;left:-10%;right:-10%;top:30%;height:220px;transform:skewY(-6deg);animation:band .35s ease-out}
+#powerfx.ost .band{background:linear-gradient(90deg,#2a1660,#7a5ad8 50%,#2a1660)}#powerfx.ald .band{background:linear-gradient(90deg,#601616,#d83838 50%,#601616)}
+#powerfx.grand .band{height:270px;top:27%;box-shadow:0 0 60px #fff6}
+#powerfx img{-webkit-mask-image:linear-gradient(#000 70%,transparent);border-radius:10px;position:absolute;left:8%;top:calc(30% - 70px);height:340px;animation:slide .4s ease-out;filter:drop-shadow(0 0 12px #000)}
+#powerfx .txt{position:absolute;left:38%;right:5%;top:35%;animation:slide2 .45s ease-out}
+#powerfx .pl{font-size:15px;letter-spacing:3px;opacity:.85}
+#powerfx .pn{font-size:52px;font-weight:900;text-shadow:3px 3px 0 #000;margin:4px 0}
+#powerfx .pq{font-size:20px;background:#000a;display:inline-block;padding:5px 12px;border-radius:6px;color:#ffe680}
+.skip{position:absolute;right:20px;bottom:20px;pointer-events:auto}
+@keyframes band{from{transform:skewY(-6deg) scaleY(0)}}@keyframes slide{from{transform:translateX(-60%);opacity:0}}@keyframes slide2{from{transform:translateX(30%);opacity:0}}
+#combatfx{background:#000b}#combatfx.on{display:flex;align-items:center;justify-content:center}
+#ccv{width:720px;height:338px;image-rendering:pixelated;border:3px solid #000;border-radius:8px;box-shadow:0 0 40px #000}
+#endbox{text-align:center;width:420px}#endbox img{width:200px;height:200px;object-fit:cover;object-position:top;border-radius:10px}#endt{font-size:38px;margin:6px 0}
+
+.big{font-size:16px;padding:10px 22px;min-width:260px}
+#mtitle .box{text-align:center;background:radial-gradient(circle at 50% 30%,#3a2470,#120e1a 70%);border-color:#6a4ad0;width:560px}
+#mtitle h1{font-size:44px;margin:10px 0 0;letter-spacing:4px;color:#d8c8ff;text-shadow:0 0 20px #7a5ad8}
+#mtitle .sub{color:var(--m);letter-spacing:3px;margin-bottom:26px}
+#mtitle .col{display:flex;flex-direction:column;gap:10px;align-items:center}
+#mdiff .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#mdiff button{text-align:left;padding:12px}
+#mhq .box{width:980px}.hqtop{display:flex;justify-content:space-between;align-items:center}
+#hqGens{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0}
+.hg{background:var(--pan2);border:2px solid #5a46a0;border-radius:10px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:3px}
+.hg img{width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:6px}.hg.off{opacity:.45;border-color:#444}
+.hg .bar{height:6px;background:#0008;border-radius:3px;overflow:hidden}.hg .bar i{display:block;height:100%;background:var(--ost)}
+.upa{color:#6ce08a;font-style:normal}.dna{color:#f06a6a;font-style:normal}
+.hqbot{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#hqNext{font-size:16px;font-weight:700;color:var(--gold)}
+#mroute .box{width:1000px}#rtDone{font-size:12px;color:var(--m);margin:6px 0 14px}#rtDone span:not(:last-child){opacity:.7}
+#rtOpts{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.rc{width:300px;background:var(--pan2);border:2px solid #5a4c74;border-radius:12px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.rc:hover{border-color:var(--gold);transform:translateY(-2px)}.rc.secret{border-color:var(--gold);box-shadow:0 0 18px #f0c85055}
+.rc .rt{font-size:11px;letter-spacing:2px;color:var(--m);text-transform:uppercase}.rc b{font-size:17px}
+.rc .rg{display:flex;align-items:center;gap:8px;justify-content:center}.rc .rg img{width:64px;height:64px;object-fit:cover;object-position:top;border-radius:6px}
+.rc canvas{width:100%;image-rendering:pixelated;border-radius:4px;border:1px solid #000}
+#mchoice .box{width:600px}#chI{width:110px;height:110px;object-fit:cover;object-position:top;border-radius:8px;float:left;margin:0 14px 8px 0}
+#chO{clear:both;display:flex;flex-direction:column;gap:8px;margin-top:10px}#chO button{text-align:left;padding:10px 14px;font-size:15px}
+#mrev .box{width:520px;text-align:center;border-color:var(--gold);box-shadow:0 0 40px #f0c85044}#rvX{font-style:italic;font-size:16px;line-height:1.5}
+#mrevs .box{width:640px}.rv{border-bottom:1px solid var(--line);padding:8px 0}.rv p{margin:4px 0;font-style:italic}
+#mending .box{width:560px;text-align:center}#enT{font-size:40px;margin:4px 0;color:var(--gold)}#enV{font-size:20px;color:var(--ost)}
+#scene{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;width:min(900px,94vw);z-index:40;display:none;background:#1a1424f4;border:2px solid #6a4ad0;border-radius:14px;padding:14px 18px 14px 170px;min-height:150px;cursor:pointer;box-shadow:0 10px 40px #000}
+#scene.on{display:block}#scene img{position:absolute;left:12px;bottom:12px;width:146px;height:146px;object-fit:cover;object-position:top;border-radius:10px}
+#scene .who{font-weight:800;font-size:17px;margin-bottom:6px}#scene .txt{font-size:18px;line-height:1.45}
+#scene .hint{position:absolute;right:14px;bottom:8px;font-size:11px;color:var(--m)}
+#mtitle,#mhq,#mroute,#mdiff,#mending,#mbrief,#mslots,#mreplay{background:radial-gradient(circle at 50% 40%,#241a38,#0c0912)}
+#mbrief .box{background:none;border:0;text-align:center;margin-top:-180px}#mbrief h1{font-size:40px;margin:6px 0;color:#e8dcff}#mbrief canvas{width:340px;image-rendering:pixelated;border:2px solid #000;border-radius:6px;margin-top:10px;opacity:.85}
+#sceneBg{position:fixed;inset:0;z-index:39;display:none;background:#000 center/cover no-repeat}#sceneBg.on{display:block;animation:flick .5s}
+@keyframes flick{0%{opacity:0}20%{opacity:.7}30%{opacity:.2}100%{opacity:1}}
+#arTabs{display:flex;gap:6px;flex-wrap:wrap}#arTabs button.on{background:#6a4ad0}
+.ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.ag img{width:100%;border-radius:6px;background:#0006}
+.card{background:var(--pan2);border-radius:8px;padding:8px 10px;margin-bottom:6px}.sil{opacity:.35;filter:blur(.5px)}
+#bcancel{position:fixed;right:12px;top:12px;z-index:9;display:none;background:#7a2a2a;font-size:16px;padding:10px 16px}
+body.touch #bcancel.on{display:block}body.touch button{min-height:44px;min-width:44px}body.touch #menu button{min-height:48px;font-size:17px}
+#bark{position:fixed;bottom:192px;z-index:12;display:none;align-items:center;gap:10px;background:#1a1424f2;border:2px solid #6a4ad0;border-radius:12px;padding:8px 14px 8px 8px;max-width:440px;cursor:pointer;box-shadow:0 6px 20px #000a}
+#bark.on{display:flex;animation:pop .25s}#bark.o{right:14px;border-color:#6a4ad0}#bark.a{left:14px;border-color:#a04040}
+#bark img{width:72px;height:72px;object-fit:cover;object-position:top;border-radius:8px}#bark .who{font-weight:800;font-size:13px}#bark .txt{font-size:15px}
+#bark.shake img,#scene img.shake{animation:shk .4s}
+@keyframes shk{0%,100%{transform:translate(0)}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-4px,1px)}80%{transform:translate(3px,-1px)}}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+#ver{position:fixed;right:6px;top:4px;font-size:11px;color:#fff6;z-index:3}
+</style></head><body>
+<div id="app">
+ <div id="mapwrap"><canvas id="cv"></canvas><div id="menu"></div><div id="bubble"></div></div>
+ <div id="bar">
+  <div class="gp" id="pO"><img id="imgO"><div class="c"><div class="nm ost"></div><div class="funds"></div><div class="pal"></div>
+   <div class="meter" id="meterO"><i></i><b></b></div>
+   <div class="pw"><button id="bp">Petit</button><button id="bg">Grand</button></div></div></div>
+  <div id="mid"><div class="top"><b id="day"></b><span id="who"></span><span class="tools"><button id="bopt">Options</button> <button id="bhelp">?</button> <button id="bquit">Quitter</button></span></div>
+   <div id="objl" class="small" style="color:var(--gold)"></div><div id="info"></div><div id="log"></div><button id="bend">Fin du tour</button></div>
+  <div class="gp" id="pA"><img id="imgA"><div class="c"><div class="nm ald"></div><div class="funds"></div><div class="pal"></div>
+   <div class="hidden">jauge ??? </div></div></div>
+ </div>
+</div>
+<div id="fullsay"></div><div id="banner"></div><div id="ver"></div>
+<div class="fx" id="powerfx"><div class="band"></div><img><div class="txt"><div class="pl"></div><div class="pn"></div><div class="pq"></div></div><button class="skip" id="bskip">Passer ▸</button></div>
+<div class="fx" id="combatfx"><canvas id="ccv"></canvas><button class="skip" id="bskip2">Passer ▸</button></div>
+<div class="modal" id="mprod"><div class="box" style="width:460px"><h2>Production</h2><div class="small" id="prodt"></div><div id="prod"></div><p style="text-align:right;margin:10px 0 0"><button id="bprodx">Fermer</button></p></div></div>
+<div class="modal" id="mopt"><div class="box" style="width:360px"><h2>Options</h2>
+ <label class="small">Animations de combat</label><select id="oanim"><option value="toutes">Toutes</option><option value="miennes">Les miennes seulement</option><option value="aucune">Aucune</option></select>
+ <label class="small" style="display:block;margin-top:8px">Vitesse</label><select id="ospeed"><option value="normale">Normale</option><option value="rapide">Rapide</option></select>
+ <label style="display:block;margin-top:10px"><input type="checkbox" id="otuto"> Tutoriels</label>
+ <label class="small" style="display:block;margin-top:10px">Musique</label><input type="range" id="ovm" min="0" max="1" step="0.05" style="width:100%">
+ <label class="small" style="display:block;margin-top:6px">Effets</label><input type="range" id="ovs" min="0" max="1" step="0.05" style="width:100%">
+ <p style="text-align:right;margin:14px 0 0"><button id="ofull">Plein écran</button> <button id="ookay">OK</button></p></div></div>
+<div class="modal" id="mhelp"><div class="box" style="width:520px"><h2>Commandes</h2>
+ <p>• Clic sur une de tes unités → cases bleues = déplacement, rouges = portée.<br>• Clic sur une case bleue → menu d'action (Attaquer, Capturer, Débarquer, Attendre, Annuler).<br>• Case jaune = embarquer dans un transport.<br>• Clic sur un bâtiment de production libre → production.<br>• Survol d'une cible en mode attaque → bulle de prévision des dégâts.<br>• Clic droit ou Échap = annuler. Espace = passer une animation.<br>• Jauge : petit pouvoir dès la moitié, grand pouvoir quand elle est pleine.</p>
+ <p class="small">Version de test : les sprites des paliers 2 et 3 sont provisoires (marque de palier) jusqu'au lot 3.</p>
+ <p style="text-align:right"><button id="bhelpx">Fermer</button></p></div></div>
+<div class="modal" id="mend"><div class="box" id="endbox"><img id="endimg"><div id="endt"></div><p id="endp"></p><button id="brestart">Nouvelle partie</button></div></div>
+
+<div class="modal" id="mtitle"><div class="box"><h1>WORLDTHIEF</h1><div class="sub">BEYOND THE RIFT</div><div class="col">
+ <button class="big" id="tCont" style="background:#6a4ad0">Continuer la campagne</button><button class="big" id="tNew">Nouvelle campagne</button><button class="big" id="tLoad">Charger</button>
+ <button class="big" id="tSkirm">Escarmouche</button><button class="big" id="tArch">Archives</button><button class="big" id="tOpt">Options</button></div><p class="small" id="tLock" style="margin-top:14px"></p></div></div>
+<div class="modal" id="mdiff"><div class="box" style="width:640px"><h2>Difficulté</h2><div class="opts">
+ <button data-d="recrue"><b>Recrue</b><br><span class="small">Fonds +50 %, ennemi plus faible</span></button>
+ <button data-d="officier"><b>Officier</b><br><span class="small">L'expérience prévue</span></button>
+ <button data-d="archonte"><b>Archonte</b><br><span class="small">Fonds −20 %, ennemi plus fort</span></button></div><p class="small">Changeable entre deux missions.</p></div></div>
+<div class="modal" id="mhq"><div class="box"><div class="hqtop"><h2 id="hqArc"></h2><span><button id="hqDiff"></button> <button id="hqMenu">Menu</button></span></div>
+ <div class="small">État-major d'Ostral — loyauté des généraux</div><div id="hqGens"></div>
+ <p class="m" id="hqRes"></p><div class="hqbot"><button id="hqRev"></button> <button id="hqReplay">Rejouer une mission</button><span id="hqNext"></span><button id="hqGo" class="big" style="background:#6a4ad0;min-width:0">Continuer ▸</button></div></div></div>
+<div class="modal" id="mroute"><div class="box"><div class="hqtop"><h2>Carte de campagne</h2><button id="rtBack">Retour</button></div><div id="rtDone"></div><div id="rtOpts"></div></div></div>
+<div class="modal" id="mchoice" style="z-index:45"><div class="box"><img id="chI"><h2 id="chT"></h2><p id="chX"></p><div id="chO"></div></div></div>
+<div class="modal" id="mrev" style="z-index:46"><div class="box"><div class="small" style="letter-spacing:3px">RÉVÉLATION</div><h2 id="rvT" style="color:var(--gold)"></h2><div class="small" id="rvF"></div><p id="rvX"></p><button id="rvOk">Continuer</button></div></div>
+<div class="modal" id="mrevs"><div class="box"><h2>Révélations</h2><div id="rvList"></div><p style="text-align:right"><button id="rvClose">Fermer</button></p></div></div>
+<div class="modal" id="mending"><div class="box"><div class="small" style="letter-spacing:3px">FIN</div><div id="enT"></div><div id="enV"></div><p id="enX" class="m"></p><button id="enOk">Retour au menu</button></div></div>
+<div class="modal" id="mbrief"><div class="box"><div class="small" id="brA" style="letter-spacing:3px"></div><h1 id="brT"></h1><div class="m" id="brS"></div><canvas id="brC"></canvas></div></div>
+<div class="modal" id="march"><div class="box" style="width:1000px;height:86vh;display:flex;flex-direction:column"><div class="hqtop"><h2>Archives</h2><button id="arClose">Fermer</button></div>
+ <div id="arTabs"></div><div id="arBody" style="flex:1;overflow:auto;margin-top:10px"></div></div></div>
+<button id="bcancel">✕ Annuler</button>
+<div class="modal" id="mslots"><div class="box" style="width:720px"><div class="hqtop"><h2 id="slT"></h2><button id="slBack">Retour</button></div><div id="slList"></div><p class="small">Sauvegarde automatique entre les missions et au début de chaque tour.</p></div></div>
+<div class="modal" id="mreplay"><div class="box" style="width:520px"><div class="hqtop"><h2>Rejouer une mission</h2><button id="rpClose">Fermer</button></div><p class="small">Rejouer ne change rien à ta campagne.</p><div id="rpList" style="max-height:60vh;overflow:auto"></div></div></div>
+<div id="bark"><img><div><div class="who"></div><div class="txt"></div></div></div>
+<div id="sceneBg"></div>
+<div id="scene"><img><div class="who"></div><div class="txt"></div><div class="hint">clic ou Espace ▸</div></div>
+<div class="modal" id="msetup"><div class="box"><h2>Escarmouche</h2><div class="small">Une partie contre l'IA, sur une carte déjà jouée en campagne.</div>
+ <div class="setup">
+  <div><label>Carte</label><select id="smap"></select>
+   <label>Saison</label><select id="sseason"></select>
+   <label><input type="checkbox" id="sfog"> Brouillard de guerre</label></div>
+  <div><label>Paliers (Ostral / Aldaria)</label><div style="display:flex;gap:6px"><select id="spo"></select><select id="spa"></select></div>
+   <label>Fonds de départ (Ostral / Aldaria)</label><div style="display:flex;gap:6px"><select id="sfo"></select><select id="sfa"></select></div>
+   <label>Difficulté de l'IA</label><select id="sdiff"><option value="recrue">Recrue</option><option value="officier" selected>Officier</option><option value="archonte">Archonte</option></select></div>
+  <div><label class="ost">Ton général (Ostral)</label><select id="sgo"></select><div class="gs"><img id="igo"><div id="dgo"></div></div></div>
+  <div><label class="ald">Général adverse (Aldaria)</label><select id="sga"></select><div class="gs"><img id="iga"><div id="dga"></div></div></div>
+ </div><p style="text-align:right;margin:14px 0 0"><button id="bstart" style="background:#6a4ad0;font-weight:700;padding:8px 20px">Lancer la partie</button></p></div></div>
+<script>
+const PORTRAITS=/*PORTRAITS*/;
+const MAPS=/*MAPS*/;
+const SPR=/*SPR*/;
+const SCENES=/*SCENES*/;
+const FORCES=/*FORCES*/;
+const BGS=/*BGS*/;
+/*CODE*/
+try{ $('sceneBg').style.backgroundImage='url(data:image/webp;base64,'+BGS.malvek+')'; }catch(e){}
+</script></body></html>

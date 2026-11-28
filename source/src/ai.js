@@ -1,0 +1,81 @@
+"use strict";
+// ======================= IA =======================
+function distMapFor(def, targets){
+  const D={}, q=[];
+  for (const [x,y] of targets){ D[x+','+y]=0; q.push([0,x,y]); }
+  while(q.length){ q.sort((a,b)=>a[0]-b[0]); const [c,x,y]=q.shift(); if (c>D[x+','+y]) continue;
+    for (const [dx,dy] of DIRS){ const nx=x+dx, ny=y+dy; if (!inMap(nx,ny)) continue;
+      const mc=costFor(def,nx,ny); const nc=c+(mc==null?60:mc);
+      if (D[nx+','+ny]==null||D[nx+','+ny]>nc){ D[nx+','+ny]=nc; q.push([nc,nx,ny]); } } }
+  return D;
+}
+function aiPlan(u){
+  const side=u.side, R=reach(u), V=visibleSet(side);
+  const enemies=G.units.filter(o=>o.side!==side && V.has(o.x+','+o.y));
+  let best={score:-1e9,dest:[u.x,u.y],act:'wait'};
+  const consider=(score,dest,act,tgt)=>{ if (score>best.score) best={score,dest,act,tgt}; };
+  const goals=[];
+  for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (TINFO[G.map[y][x]].prop && G.own[y][x]!==side && (U(u).cap || G.map[y][x]==='qg')) goals.push([x,y]);
+  for (const e of enemies) goals.push([e.x,e.y]);
+  if (!goals.length){ const hq=hqOf(OPP[side]); if (hq) goals.push(hq); }
+  const D=distMapFor(U(u),goals);
+  const myHq=hqOf(side); const threat=myHq && enemies.some(e=>dist(e.x,e.y,myHq[0],myHq[1])<=4);
+  for (const k in R){ const r=R[k]; if (!r.end||r.load) continue; const x=r.x, y=r.y;
+    const terr=TINFO[G.map[y][x]].def*12;
+    if (!isIndirect(u) || (x===u.x&&y===u.y)){
+      for (const e of targetsFrom(u,x,y)){ const f=forecast(u,e,x,y); const avg=(f.lo+f.hi)/2, cavg=(f.clo+f.chi)/2;
+        let s=U(e).cost*Math.min(avg,e.hp)/100 - U(u).cost*cavg/100*.8; if (avg>=e.hp) s+=U(e).cost*.6;
+        if (G.capt[e.x+','+e.y]) s+=3000; if (myHq&&dist(e.x,e.y,myHq[0],myHq[1])<=3) s+=2500;
+        consider(s+terr+200,[x,y],'attack',e); } }
+    if (canCapture(u,x,y)){ let s=1800+(G.map[y][x]==='qg'?20000:0)+(['usine','caserne','base','port'].includes(G.map[y][x])?600:0);
+      const c=G.capt[x+','+y]; if (c&&c.id===u.id) s+=2500; consider(s+terr,[x,y],'capture'); }
+    let dv=D[x+','+y]; if (dv==null) dv=60;
+    let s=-dv*60+terr; if (threat) s-=dist(x,y,myHq[0],myHq[1])*40;
+    for (const e of enemies) if (isIndirect(e)){ const d=dist(x,y,e.x,e.y); if (d>=U(e).rng[0]&&d<=U(e).rng[1]+U(e).mv) s-=40; }
+    if (isIndirect(u)){ const near=Math.min(...enemies.map(e=>dist(x,y,e.x,e.y)),99); if (near<U(u).rng[0]) s-=300; if (near<=U(u).rng[1]+1) s+=150; }
+    if (U(u).rng[1]===0) s=-dv*40+terr; // soutien : suivre l'armée
+    consider(s,[x,y],'wait'); }
+  return {best,R};
+}
+// --- choix intelligent du pouvoir (petit ou grand) ---
+function aiPowerChoice(side){
+  if (G.power[side]) return null;
+  const mine=G.units.filter(u=>u.side===side), V=visibleSet(side);
+  const enemies=G.units.filter(u=>u.side!==side && V.has(u.x+','+u.y));
+  const engaged=mine.filter(u=>enemies.some(e=>dist(e.x,e.y,u.x,u.y)<=U(u).mv+U(u).rng[1])).length;
+  const hurtN=mine.filter(u=>u.hp<=60).length;
+  const g=genOf(side);
+  const useful=(lvl)=>{
+    if (['brune','serena'].includes(g)) return hurtN>=2;
+    if (['pip'].includes(g)) return nearHQSpots(side,1).length>0;
+    if (g==='tobias' && lvl==='g') return !!G.lastKilled[side];
+    if (g==='veyne' && lvl==='g') return enemies.length>=2;
+    return engaged>=2;
+  };
+  if (canPower(side,'g') && useful('g')) return 'g';
+  // petit pouvoir : si la jauge se remplit lentement ou si le combat est engagé maintenant
+  if (canPower(side,'p') && !canPower(side,'g') && useful('p') && (engaged>=3 || G.day>=12)) return 'p';
+  return null;
+}
+function aiPicks(side, lvl){
+  const g=genOf(side), P=GEN[g][lvl].pick; if (!P) return null;
+  const V=visibleSet(side); const mine=G.units.filter(u=>u.side===side); const en=G.units.filter(u=>u.side!==side&&V.has(u.x+','+u.y));
+  if (P.zone){ const pool=P.enemy||g==='odran'?mine:mine; const c=pool.reduce((a,u)=>[a[0]+u.x,a[1]+u.y],[0,0]); return [[Math.round(c[0]/Math.max(1,pool.length)),Math.round(c[1]/Math.max(1,pool.length))]]; }
+  if (P.own){ const arr=[...mine].sort((a,b)=>(U(b).cost*(g==='tobias'?(100-b.hp):1))-(U(a).cost*(g==='tobias'?(100-a.hp):1))); return arr.slice(0,P.n).map(u=>u.id); }
+  if (P.enemy){ const arr=[...en].sort((a,b)=>U(b).cost-U(a).cost); return arr.slice(0,P.n).map(u=>u.id); }
+  return null;
+}
+function aiProduce(side){
+  const out=[];
+  for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){
+    const t=G.map[y][x]; if (!BUILDS[t] || G.own[y][x]!==side || unitAt(x,y)) continue;
+    const list=buildList(side,x,y).filter(o=>o.ok); if (!list.length) continue;
+    const enemyAir=G.units.some(o=>o.side!==side&&U(o).fam==='air'), myAA=G.units.filter(o=>o.side===side&&U(o).fam==='aa').length;
+    let pick=null;
+    if (enemyAir && myAA<2) pick=list.find(o=>o.def.fam==='aa');
+    if (!pick){ const w={inf:3,infl:3,ecl:2,choc:3,art:2,aa:1,air:2,sout:0,nav:2};
+      const opts=list.filter(o=>w[o.def.fam]>0); let tot=opts.reduce((a,o)=>a+w[o.def.fam],0), r=Math.random()*tot;
+      for (const o of opts){ r-=w[o.def.fam]; if (r<=0){ pick=o; break; } } if (!pick) pick=opts[0]; }
+    if (pick){ produce(side,pick.def,x,y); out.push([x,y]); } }
+  return out;
+}
