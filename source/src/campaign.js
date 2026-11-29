@@ -2,10 +2,12 @@
 // ======================= CAMPAGNE : données et règles =======================
 const OGENS = ['varenko','kessler','serena','veyne','pip'];
 const AGENS = ['brune','corwin','odran','tobias','gaspard'];
-const NOMS = {pipT:'Pip',varenkoT:'Varenko',kesslerT:'Kessler',serenaT:'Séréna',veyneT:'Veyne',garnison:"Garnison d'Aldaria",garnisonM:'Garnison de Malvek',varenko:'Varenko',kessler:'Kessler',serena:'Séréna',veyne:'Veyne',pip:'Pip',corwin:'Corwin',brune:'Brune',odran:'Odran',tobias:'Tobias',gaspard:'Gaspard',ilmara:'Ilmara',malvek:'Malvek',emissaire:'Émissaire'};
-const ARC_NOM = {1:"Arc 1 — L'Envahissement",2:'Arc 2 — La Guerre pour ce monde',3:'Arc 3 — Deux mondes, une faille',4:'Mission finale'};
+const NOMS = {emeutiers:'les émeutiers',personne:'personne',pipT:'Pip',varenkoT:'Varenko',kesslerT:'Kessler',serenaT:'Séréna',veyneT:'Veyne',garnison:"Garnison d'Aldaria",garnisonM:'Garnison de Malvek',varenko:'Varenko',kessler:'Kessler',serena:'Séréna',veyne:'Veyne',pip:'Pip',corwin:'Corwin',brune:'Brune',odran:'Odran',tobias:'Tobias',gaspard:'Gaspard',ilmara:'Ilmara',malvek:'Malvek',emissaire:'Émissaire'};
+const ARC_NOM = {0:"Prologue — Le monde qui s'éteint",1:"Arc 1 — L'Envahissement",2:'Arc 2 — La Guerre pour ce monde',3:'Arc 3 — Deux mondes, une faille',4:'Mission finale'};
 // mission : [titre, arc, général Ostral, général Aldaria, carte, saison, brouillard, objectif]
 const MIS = {
+ P1:['Les Greniers vides',0,'kessler','emeutiers','P1','cendre',0], P2:["L'Expédition Moll",0,'veyne','emeutiers','P2','cendre',0,{escort:'expe'}],
+ P3:["L'Ouverture",0,'varenko','emeutiers','P3','cendre',0,{hold:6,waves:[2,4]}], P4:['Au bord de la Faille',0,'varenko','personne','P4','cendre',0,{march:1}],
  M0:['La Traversée',1,'kessler',null,'M0','printemps',0], M1:['Tête de pont',1,'kessler','brune','M1','printemps',0],
  M2A:['Le Gué des Saules',1,'veyne','odran','M2A','printemps',0], M2B:['Les Moulins de Ferrand',1,'varenko','brune','M2B','printemps',0],
  M3A:['Port de Valmoor',1,'pip','corwin','M3A','ete',0], M3B:['Les Collines de Marbre',1,'kessler','gaspard','M3B','ete',0],
@@ -74,7 +76,7 @@ let C = null;
 function newCampaign(diff){
   C = {v:1, diff, step:0, done:[], chosen:{}, cur:null,
     loy:{varenko:60,kessler:60,serena:60,veyne:60,pip:50,corwin:50}, last:{}, st:{varenko:'ok',kessler:'ok',serena:'ok',veyne:'ok',pip:'ok',corwin:'ennemi'},
-    brut:0, resp:{brune:3,corwin:3,odran:3,tobias:3,gaspard:3}, resist:0, revs:[], newRevs:[], f:{}, captive:null, captiveSince:0, ending:null, seen:{}};
+    brut:0, resp:{brune:3,corwin:3,odran:3,tobias:3,gaspard:3}, resist:0, revs:[], newRevs:[], f:{}, captive:null, captiveSince:0, ending:null, seen:{}, pro:0};
   saveC(); return C;
 }
 function saveC(){ try{ localStorage.setItem('wt_campagne', JSON.stringify(C)); }catch(e){} }
@@ -117,14 +119,14 @@ function realMission(id){
 }
 // général d'Ostral d'une mission : celui prévu, sinon le plus loyal des présents
 function oGenFor(id){
-  let g = MIS[id][2];
+  let g = MIS[id][2]; if (/^P/.test(id)) return g;
   if (id==='M10') g='varenko';
   if (C.f.remplace && C.f.remplace===g && present('corwin')) return 'corwinO';
   if (!present(g)){ const l=OGENS.filter(present).sort((a,b)=>C.loy[b]-C.loy[a]); g=l[0]||'varenko'; }
   return g==='pip'?pipKey():g;
 }
 function aGenFor(id){
-  let g = MIS[id][3]; if (!g) return id==='M22C'?'garnisonM':'garnison';
+  let g = MIS[id][3]; if (!g) return id==='M22C'?'garnisonM':'garnison'; if (/^P/.test(id)) return g;
   if (g==='corwin' && C.st.corwin!=='ennemi') g = {M17A:'odran',M19B:'brune',M22A:'odran'}[id]||'brune';
   if (g==='tobias' && C.f.tobias==='execute') g = id==='M12A'?'odran':'brune';
   if (g==='gaspard' && C.f.gaspardMort) g='brune';
@@ -154,7 +156,7 @@ function missionCfg(id){
   let fA = F.f[1]; if (C.f.corwinRage && aGenFor(id)==='corwin' && ['M17A','M19B','M22A'].includes(id)) fA+=2000;
   if (id==='M20bis' && C.resp.brune>=7) obj.escortSafe=1;
   if (/^M21/.test(id) && C.f.infoDefenses) var visO=1;
-  return {map, season:m[5], fog:!!m[6], genO:oGenFor(id), genA:aGenFor(id), palO:arc, palA:arc, fundsO:fO, fundsA:fA, armyO, armyA, obj,
+  return {map, season:m[5], fog:!!m[6], genO:oGenFor(id), genA:aGenFor(id), palO:Math.max(1,arc), palA:Math.max(1,arc), fundsO:fO, fundsA:fA, armyO, armyA, obj,
     mods:{ai:C.diff, dmgO:d.dmg, incA:d.inc*arcBonus*(1+C.resist*.02)*(C.f.tobias==='execute'&&arc>=2?.85:1), gaugeA:d.g, gmaxA:(C.f.corwinRage&&aGenFor(id)==='corwin')?.8:1, visO:visO||0}};
 }
 function prisonOf(mapId){ const M=MAPS[mapId]; if (!M) return null; let best=null, bd=1e9, hq=null;

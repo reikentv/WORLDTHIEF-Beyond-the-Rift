@@ -145,6 +145,23 @@ body.demo #mtitle,body.demo #mdiff,body.demo #mending,body.demo #mslots,body.dem
 table.mt{width:100%;border-collapse:collapse;font-size:14px}table.mt th{text-align:left;color:var(--m);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}table.mt td{padding:5px 6px;border-bottom:1px solid #ffffff10}table.mt .ok{color:#7ad890}table.mt .ko{color:#f08a7a}
 .krow{display:grid;grid-template-columns:1fr 150px 170px;gap:8px;align-items:center;margin:4px 0}.krow button{width:100%}
 .kfocus,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+
+#mhq{background:#0c0912}#mhq #hqbox{width:min(1880px,98vw);height:min(1060px,96vh);display:flex;flex-direction:column;gap:8px;padding:14px 18px;background:#14101d}
+.hqbar{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.hqbar h2{margin:0}.hqbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#hqGens{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+#hqGens .hg{flex-direction:row;text-align:left;align-items:center;gap:8px;padding:5px 8px}#hqGens .hg img{width:56px;height:56px;flex:none;aspect-ratio:auto}
+#hqGens .hg .c{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}#hqGens .hg b{font-size:14px}#hqGens .hg span{font-size:12px}
+.hqbody{flex:1;display:flex;gap:12px;min-height:0}
+#wmWrap{flex:1;position:relative;border:2px solid #6a4ad0;border-radius:8px;overflow:hidden;background:#0a1430;min-width:0}
+#wm{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:grab}#wm.drag{cursor:grabbing}
+.wmctl{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;align-items:center;background:#140f1ecc;padding:5px 8px;border-radius:8px}.wmctl button{min-width:34px;font-weight:800}
+.wmzoom{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#140f1ecc;padding:4px 10px;border-radius:6px}
+.wmleg{position:absolute;right:10px;bottom:10px;background:#140f1ecc;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:6px}
+.wmleg i{display:inline-block;width:22px;height:3px}.wmleg .lg1{background:#f0c850}.wmleg .lg2{background:#f0c85066}.wmleg .lg3{width:12px;height:12px;background:#9670f0}
+#wmTip{position:absolute;display:none;pointer-events:none;background:#1a1428f4;border:2px solid var(--gold);border-radius:8px;padding:7px 10px;font-size:13px;z-index:2;max-width:300px}
+#wmSkip{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:none;background:#000a;padding:4px 10px;border-radius:6px}
+#hqSide{width:330px;display:flex;flex-direction:column;gap:8px;min-height:0}#hqCards{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#hqCards .rc{width:auto;margin:0;cursor:pointer}#hqCards .rc canvas{width:100%;max-height:90px;object-fit:contain}#hqCards .rc .go{width:100%;margin-top:6px;background:#6a4ad0;font-weight:700}
 </style></head><body>
 <div id="app">
  <div id="mapwrap"><canvas id="cv"></canvas><div id="menu"></div><div id="bubble"></div></div>
@@ -181,9 +198,17 @@ table.mt{width:100%;border-collapse:collapse;font-size:14px}table.mt th{text-ali
  <button data-d="recrue"><b>Recrue</b><br><span class="small">Fonds +50 %, ennemi plus faible</span></button>
  <button data-d="officier"><b>Officier</b><br><span class="small">L'expérience prévue</span></button>
  <button data-d="archonte"><b>Archonte</b><br><span class="small">Fonds −20 %, ennemi plus fort</span></button></div><p class="small">Changeable entre deux missions.</p></div></div>
-<div class="modal" id="mhq"><div class="box"><div class="hqtop"><h2 id="hqArc"></h2><span><button id="hqDiff"></button> <button id="hqMenu">Menu</button></span></div>
- <div class="small">État-major d'Ostral — loyauté des généraux</div><div id="hqGens"></div>
- <p class="m" id="hqRes"></p><div class="hqbot"><button id="hqRev"></button> <button id="hqReplay">Rejouer une mission</button><span id="hqNext"></span><button id="hqGo" class="big" style="background:#6a4ad0;min-width:0">Continuer ▸</button></div></div></div>
+<div class="modal" id="mhq"><div class="box" id="hqbox">
+ <div class="hqbar"><div><h2 id="hqArc"></h2><div class="m" id="hqRes"></div></div>
+  <span class="hqbtns"><button id="hqRev"></button><button id="hqReplay">Rejouer une mission</button><button id="hqDiff"></button><button id="hqMenu">Menu</button></span></div>
+ <div id="hqGens"></div>
+ <div class="hqbody"><div id="wmWrap"><canvas id="wm"></canvas><div id="wmTip"></div>
+   <div class="wmctl"><button id="wmIn">+</button><button id="wmOut">−</button><button id="wmCenter">Recentrer</button><label class="small"><input type="checkbox" id="wmAll"> Afficher tout le parcours</label></div>
+   <div class="wmzoom small" id="wmZ"></div>
+   <div class="wmleg small"><i class="lg1"></i>Arc en cours <i class="lg2"></i>Arcs passés <i class="lg3"></i>Conquis</div>
+   <div id="wmSkip" class="small">clic pour passer</div></div>
+  <div id="hqSide"><div class="small" style="letter-spacing:2px" id="hqNext">PROCHAIN LIEU</div><div id="hqCards"></div><button id="hqGo" style="display:none"></button></div></div>
+</div></div>
 <div class="modal" id="mroute"><div class="box"><div class="hqtop"><h2>Carte de campagne</h2><button id="rtBack">Retour</button></div><div id="rtDone"></div><div id="rtOpts"></div></div></div>
 <div class="modal" id="mchoice" style="z-index:45"><div class="box"><img id="chI"><h2 id="chT"></h2><p id="chX"></p><div id="chO"></div></div></div>
 <div class="modal" id="mrev" style="z-index:46"><div class="box"><div class="small" style="letter-spacing:3px">RÉVÉLATION</div><h2 id="rvT" style="color:var(--gold)"></h2><div class="small" id="rvF"></div><p id="rvX"></p><button id="rvOk">Continuer</button></div></div>

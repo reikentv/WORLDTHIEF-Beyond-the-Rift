@@ -206,7 +206,7 @@ function kill(u, by){
   if (typeof stat==='function') stat(u.side==='A'?'detruites':'perdues');
   G.units = G.units.filter(o=>o!==u);
   if (u.convoy){ G.convoyKilled++; logMsg('Un chariot du convoi est détruit !','O'); }
-  if (u.escort){ G.escortLost++; logMsg('Un chariot de réfugiés est détruit.','A'); }
+  if (u.escort){ G.escortLost++; logMsg(G.obj.escort==='expe'?'Un chariot de l\'expédition est détruit.':'Un chariot de réfugiés est détruit.','A'); }
   if (u.msg){ G.msgKilled=true; logMsg('Le messager est abattu. Sa lettre est à nous.','O'); }
   for (const k in G.capt) if (G.capt[k].id===u.id) delete G.capt[k];
   if (u.cargo && u.cargo.length) unloadWreck(u);
@@ -290,6 +290,7 @@ function checkWin(){
   if (G.obj.machine && !G.units.some(u=>u.machine)) return endGame('O','machine');
   if (G.obj.conf && G.obj.conf.some(([x,y])=>G.own[y][x]==='A')) return endGame('A','conference');
   if (G.obj.gate && G.units.some(u=>u.side==='A'&&G.map[u.y][u.x]==='faille')) return endGame('A','faille');
+  if (G.obj.march){ if (G.units.some(u=>u.side==='O'&&G.map[u.y][u.x]==='faille')) return endGame('O','marche'); if (!G.units.some(u=>u.side==='O')) return endGame('A','wipe'); return; } // marche sans ennemi
   for (const s of ['O','A']) if (!G.units.some(u=>u.side===s)) { endGame(OPP[s],'wipe'); return; }
 }
 function endGame(winner, why){ if (G.over) return; G.over=true; G.winner=winner; G.why=why; if (typeof onGameEnd==='function') onGameEnd(); }
@@ -391,7 +392,7 @@ function spawnArc3(){
 function moveEscort(){
   const hq=hqOf('O'); if (!hq) return;
   for (const u of G.units.filter(u=>u.escort)){
-    if (dist(u.x,u.y,hq[0],hq[1])<=1){ G.units=G.units.filter(z=>z!==u); G.escortIn++; logMsg('Un chariot de réfugiés est à l\'abri !','O'); continue; }
+    if (dist(u.x,u.y,hq[0],hq[1])<=1){ G.units=G.units.filter(z=>z!==u); G.escortIn++; logMsg(G.obj.escort==='expe'?'Un chariot de l\'expédition est arrivé au poste !':'Un chariot de réfugiés est à l\'abri !','O'); continue; }
     const R=reach(u); let b=null;
     for (const k in R){ const r=R[k]; if (!r.end||(unitAt(r.x,r.y)&&unitAt(r.x,r.y)!==u)||Math.abs(r.x-u.x)+Math.abs(r.y-u.y)>4) continue; const d=dist(r.x,r.y,hq[0],hq[1]); if (!b||d<b.d) b={x:r.x,y:r.y,d}; }
     if (b){ u.x=b.x; u.y=b.y; } u.done=true; }

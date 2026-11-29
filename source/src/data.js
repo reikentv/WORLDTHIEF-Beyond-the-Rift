@@ -4,7 +4,7 @@ const T = 16;
 // monnaies : Ostral compte en Noyaux, Aldaria en Écus
 const CUR = {O:'Noyaux', A:'Écus'};
 const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
-const VERSION = '1.2';
+const VERSION = '1.3';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
@@ -168,10 +168,12 @@ const GEN = {
 const NOPOW={n:'—',q:'',d:''};
 GEN.garnison = {n:"Garnison d'Aldaria", side:'A', jauge:Infinity, none:true, p:NOPOW, g:NOPOW, full:''};
 GEN.garnisonM = {n:'Garnison de Malvek', side:'A', jauge:Infinity, none:true, p:NOPOW, g:NOPOW, full:''};
+GEN.emeutiers = {n:'Émeutiers d\'Ostral', side:'A', jauge:Infinity, none:true, p:NOPOW, g:NOPOW, full:''};
+GEN.personne = {n:'Personne', side:'A', jauge:Infinity, none:true, p:NOPOW, g:NOPOW, full:''};
 GEN.pipT = {...GEN.pipE, n:'Pip Arkhan (passé à Aldaria)', side:'A', img:'pip', full:'Vous allez voir ce que vous avez perdu.'};
 for (const k of ['varenko','kessler','serena','veyne']) GEN[k+'T'] = {...GEN[k], n:GEN[k].n+(k==='varenko'?' (fidèle à Malvek)':' (passé à Aldaria)'), side:'A', img:k};
 const TRAITRE = {pipT:'pipE',varenkoT:'varenko',kesslerT:'kessler',serenaT:'serena',veyneT:'veyne'};
 GEN.corwinO = {...GEN.corwin, n:'Corwin Vale (rallié à Ostral)', side:'O', img:'corwin', full:'Payé, je tire.'};
 
 const SEASONS = ['printemps','ete','automne','hiver'];
-const SEASONN = {printemps:'Printemps',ete:'Été',automne:'Automne',hiver:'Hiver'};
+const SEASONN = {printemps:'Printemps',ete:'Été',automne:'Automne',hiver:'Hiver',cendre:'Saison morte'};
