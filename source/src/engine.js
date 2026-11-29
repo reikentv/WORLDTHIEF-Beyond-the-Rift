@@ -190,6 +190,18 @@ function attack(att, def){
     hurt(att,d2,def); res.d2=d2; if (att.hp<=0){ kill(att, def); res.kill2=true; } }
   return res;
 }
+// transport détruit : sur terre, les passagers sautent sur les cases libres voisines à mi-PV ; en mer, ils sombrent avec lui
+function unloadWreck(t){
+  const naval=!!U(t).naval, lost=[], saved=[];
+  for (const c of t.cargo){
+    const spot = naval ? null : [[t.x,t.y],...DIRS.map(([dx,dy])=>[t.x+dx,t.y+dy])].find(([x,y])=>inMap(x,y)&&!unitAt(x,y)&&costFor(U(c),x,y)!=null);
+    if (spot){ c.x=spot[0]; c.y=spot[1]; c.hp=Math.max(10,Math.round(c.hp/2/10)*10); c.done=true; c.boardedNow=false; G.units.push(c); saved.push(c); }
+    else { lost.push(c); if (typeof fxPush==='function') fxPush(t.x,t.y,'boom'); if (typeof stat==='function') stat(c.side==='A'?'detruites':'perdues'); } }
+  t.cargo=[];
+  if (saved.length) logMsg(`${saved.map(c=>U(c).n).join(', ')} ${saved.length>1?'sautent':'saute'} du transport en flammes (PV divisés par 2).`, t.side);
+  if (lost.length) logMsg(naval ? `${lost.map(c=>U(c).n).join(', ')} ${lost.length>1?'sombrent':'sombre'} avec le navire. PV : 0.` : `${lost.map(c=>U(c).n).join(', ')} : aucune place pour sortir, ${lost.length>1?'détruites':'détruite'}.`, t.side);
+  if (typeof onWreck==='function') onWreck(t, saved, lost);
+}
 function kill(u, by){
   if (typeof stat==='function') stat(u.side==='A'?'detruites':'perdues');
   G.units = G.units.filter(o=>o!==u);
@@ -197,6 +209,7 @@ function kill(u, by){
   if (u.escort){ G.escortLost++; logMsg('Un chariot de réfugiés est détruit.','A'); }
   if (u.msg){ G.msgKilled=true; logMsg('Le messager est abattu. Sa lettre est à nous.','O'); }
   for (const k in G.capt) if (G.capt[k].id===u.id) delete G.capt[k];
+  if (u.cargo && u.cargo.length) unloadWreck(u);
   G.stats[by.side]++;
   if (by){ const s=by.side;
     if (pw(s,'corwin')==='p') G.funds[s]+=Math.round(U(u).cost*.5);

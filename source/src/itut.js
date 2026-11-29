@@ -1,0 +1,61 @@
+"use strict";
+// ======================= TUTORIELS INTERACTIFS : bulle non bloquante, cible qui clignote, étape validée par l'action =======================
+const ITUT = {
+  jauge:[
+    {w:'kessler',e:'joie',t:"Ma jauge est à moitié ! Regarde-la sous mon portrait.",el:'meterO',done:()=>IT.tick>6},
+    {w:'kessler',e:'determination',t:"Clique sur « Petit » pour lancer le petit pouvoir. Pleine, elle débloquera le grand.",el:'bp',done:()=>!!G.power.O},
+    {w:'kessler',e:'joie',t:"Voilà. Le petit pouvoir prend la moitié de la barre (un peu plus si elle était presque pleine). Le reste est gardé.",done:()=>IT.tick>10}],
+  naval:[
+    {w:'veyne',e:'neutre',t:"Un navire transporte deux unités terrestres. Amène une infanterie sur une case de terre à côté de lui : elle peut embarquer.",tiles:()=>G.units.filter(u=>u.side==='O'&&U(u).naval&&U(u).trans).map(u=>[u.x,u.y]),done:()=>G.units.some(u=>u.side==='O'&&U(u).naval&&u.cargo.length)},
+    {w:'veyne',e:'neutre',t:"Déplace le navire le long de la côte, puis choisis « Débarquer » pour poser tes troupes.",tiles:()=>G.units.filter(u=>u.side==='O'&&U(u).naval&&u.cargo.length).map(u=>[u.x,u.y]),done:()=>IT.unloaded}],
+  retraite:[
+    {w:'varenko',e:'neutre',t:"Tenez jusqu'au dernier jour. À partir du jour indiqué, une unité sur la Faille (ou au bord ouest) peut « Évacuer ».",tiles:()=>G.faille.length?G.faille:[...Array(G.H).keys()].map(y=>[0,y]),done:()=>G.day>=(G.obj.evac||99)},
+    {w:'varenko',e:'determination',t:"L'évacuation est ouverte. Amène une unité sur la case qui clignote et choisis « Évacuer ».",tiles:()=>G.faille.length?G.faille:[...Array(G.H).keys()].map(y=>[0,y]),done:()=>(G.evac||0)>0}],
+  liberation:[
+    {w:'varenko',e:'neutre',t:"La prison est la ville qui clignote. Amène une infanterie dessus et choisis « Capturer ».",tiles:()=>G.obj.prison?[G.obj.prison]:[],done:()=>!!G.obj.prison && !!G.capt[G.obj.prison[0]+','+G.obj.prison[1]]},
+    {w:'varenko',e:'determination',t:"Encore un tour sur la prison, et elle est à nous. Protège ton unité.",tiles:()=>G.obj.prison?[G.obj.prison]:[],done:()=>G.over}],
+};
+const IT={k:null,i:0,tick:0,unloaded:false};
+function itStart(k){
+  if (OPT.tuto===false || TSEEN['i_'+k] || !ITUT[k] || IT.k) return;
+  IT.k=k; IT.i=0; IT.tick=0; IT.unloaded=false; itShow();
+}
+function itShow(){ const s=ITUT[IT.k][IT.i]; const b=$('itut');
+  b.querySelector('img').src=pimg(s.w,s.e); b.querySelector('.who').textContent=NOMS[s.w]; b.querySelector('.txt').textContent=s.t;
+  b.querySelector('.st').textContent=`Étape ${IT.i+1} / ${ITUT[IT.k].length}`; b.classList.add('on');
+  document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); if (s.el && $(s.el)) $(s.el).classList.add('blinkT'); }
+function itEnd(){ TSEEN['i_'+IT.k]=1; try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){}
+  IT.k=null; $('itut').classList.remove('on'); document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); }
+setInterval(()=>{ if (!IT.k) return; if (!G || (G.over && IT.k!=='liberation')){ IT.k=null; $('itut').classList.remove('on'); document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); return; }
+  IT.tick++; const s=ITUT[IT.k][IT.i]; let ok=false; try{ ok=s.done(); }catch(e){}
+  if (ok){ IT.i++; IT.tick=0; sfx('select'); if (IT.i>=ITUT[IT.k].length) itEnd(); else itShow(); } }, 400);
+// cases qui clignotent
+const _cm2=computeMarks; computeMarks=function(){ _cm2(); if (!IT.k || !G) return; const s=ITUT[IT.k][IT.i]; if (!s || !s.tiles) return;
+  if ((st.frame>>4)%2) return; let t=[]; try{ t=s.tiles(); }catch(e){} for (const [x,y] of t) st.marks.push([x+','+y,'rgba(255,220,90,.55)']); };
+// déclencheurs
+const _sayFull=sayFull; sayFull=function(txt){ _sayFull(txt); if (G && G.turn==='O' && !G.power.O) itStart('jauge'); };
+const _mt=missionTutos; missionTutos=async function(id){ await _mt(id);
+  if (G.units.some(u=>u.side==='O'&&U(u).naval&&U(u).trans)) itStart('naval');
+  else if (G.obj.evac) itStart('retraite');
+  else if (G.obj.prison) itStart('liberation');
+  if (id==='M0') openTable(true); };
+// le débarquement n'a pas d'autre trace : on l'écoute dans le journal
+const _logMsg=logMsg; logMsg=function(s,side){ if (/débarque/.test(s) && side==='O') IT.unloaded=true; return _logMsg(s,side); };
+(()=>{ const d=document.createElement('div'); d.id='itut'; d.innerHTML='<img><div class="c"><div class="who"></div><div class="txt"></div><div class="st small"></div></div><button class="x">Passer</button>';
+  document.body.appendChild(d); d.querySelector('.x').onclick=()=>itEnd(); })();
+// ---------- tableau « fort contre / faible contre » ----------
+const FAM_T = ['inf','infl','ecl','choc','art','aa','air','nav'];
+function openTable(first){
+  if (first && (OPT.tuto===false || TSEEN.i_table)) return;
+  if (first){ TSEEN.i_table=1; try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){} }
+  const n=f=>FAMN[f]==='Inf. lourde'?'Infanterie lourde':FAMN[f];
+  let h='<table class="mt"><tr><th>Unité</th><th>Fort contre</th><th>Faible contre</th></tr>';
+  for (const a of FAM_T){ const strong=FAM_T.filter(d=>d!==a && (MAT[a]||{})[d]>=70).map(n), weak=FAM_T.filter(d=>d!==a && (MAT[d]||{})[a]>=75 && ((MAT[a]||{})[d]||0)<(MAT[d]||{})[a]).map(n);
+    h+=`<tr><td><b>${n(a)}</b></td><td class="ok">${strong.join(', ')||'—'}</td><td class="ko">${weak.join(', ')||'—'}</td></tr>`; }
+  h+='</table><p class="small">Le Soutien (transports) ne combat pas. L\'anti-aérien ne tire de loin que sur l\'aérien, et seulement s\'il n\'a pas bougé.</p>';
+  $('mtabX').innerHTML=h; show('mtab'); }
+(()=>{ const m=document.createElement('div'); m.className='modal'; m.id='mtab'; m.style.zIndex=26;
+  m.innerHTML='<div class="box" style="width:720px"><h2>Qui est fort contre qui ?</h2><div id="mtabX"></div><p style="text-align:right;margin:8px 0 0"><button id="mtabOk">Compris</button></p></div>';
+  document.body.appendChild(m); $('mtabOk').onclick=()=>hide('mtab');
+  const b=document.createElement('button'); b.textContent='Forces et faiblesses'; b.onclick=()=>{ hide('mhelp'); openTable(false); };
+  $('bhelpx').parentElement.insertBefore(b,$('bhelpx')); })();

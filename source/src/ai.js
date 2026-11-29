@@ -37,24 +37,40 @@ function aiPlan(u){
     consider(s,[x,y],'wait'); }
   return {best,R};
 }
-// --- choix intelligent du pouvoir (petit ou grand) ---
+// --- choix du pouvoir par l'IA (règles validées) ---
+// on ne compte que les attaques réellement possibles ce tour ; le grand pouvoir attend un bon moment (2 tours max),
+// le petit ne sert que si la jauge est sous 75 % ; Pip garde ses renforts pour quand il manque de troupes
+function attacksNow(side){
+  let n=0; const V=visibleSet(side);
+  for (const u of G.units){ if (u.side!==side || u.panne || U(u).rng[1]===0) continue; const R=reach(u);
+    const ok = isIndirect(u) ? targetsFrom(u,u.x,u.y,false).length>0 : Object.values(R).some(r=>r.end && !r.load && targetsFrom(u,r.x,r.y).length>0);
+    if (ok) n++; }
+  return n;
+}
 function aiPowerChoice(side){
   if (G.power[side]) return null;
+  const lvlAI = (G.mods && G.mods.ai) || 'officier';
+  if (lvlAI==='recrue' && Math.random()<.4) return null; // en Recrue, l'IA rate parfois le bon moment
+  G.powWait=G.powWait||{O:0,A:0};
   const mine=G.units.filter(u=>u.side===side), V=visibleSet(side);
   const enemies=G.units.filter(u=>u.side!==side && V.has(u.x+','+u.y));
-  const engaged=mine.filter(u=>enemies.some(e=>dist(e.x,e.y,u.x,u.y)<=U(u).mv+U(u).rng[1])).length;
-  const hurtN=mine.filter(u=>u.hp<=60).length;
-  const g=genOf(side);
-  const useful=(lvl)=>{
-    if (['brune','serena'].includes(g)) return hurtN>=2;
-    if (['pip'].includes(g)) return nearHQSpots(side,1).length>0;
+  const g=genOf(side), att=attacksNow(side), hurtN=mine.filter(u=>u.hp<=60).length;
+  const myHq=hqOf(side);
+  const urgent = (myHq && G.units.some(e=>e.side!==side && dist(e.x,e.y,myHq[0],myHq[1])<=3)) || mine.length<=3 || hurtN>=Math.max(3,mine.length/2);
+  const lacking = mine.length < Math.max(5, enemies.length);
+  const good=(lvl)=>{
+    if (['brune','serena'].includes(g)) return hurtN>=(lvl==='g'?3:2);
+    if (g==='pip') return lacking && nearHQSpots(side,1).length>0;
     if (g==='tobias' && lvl==='g') return !!G.lastKilled[side];
-    if (g==='veyne' && lvl==='g') return enemies.length>=2;
-    return engaged>=2;
+    if (g==='veyne' && lvl==='g') return enemies.length>=3;
+    if (g==='odran') return G.fog ? enemies.length<2 : att>=2;
+    return att>=(lvl==='g'?3:2);
   };
-  if (canPower(side,'g') && useful('g')) return 'g';
-  // petit pouvoir : si la jauge se remplit lentement ou si le combat est engagé maintenant
-  if (canPower(side,'p') && !canPower(side,'g') && useful('p') && (engaged>=3 || G.day>=12)) return 'p';
+  if (canPower(side,'g')){
+    if (good('g') || urgent){ G.powWait[side]=0; return 'g'; }
+    G.powWait[side]++; if (G.powWait[side]>(lvlAI==='archonte'?2:2)){ G.powWait[side]=0; return g==='pip'&&!lacking?null:'g'; }
+    return null; }
+  if (canPower(side,'p') && G.meter[side] < G.gmax[side]*.75 && (good('p') || (urgent && lvlAI!=='recrue'))) return 'p';
   return null;
 }
 function aiPicks(side, lvl){

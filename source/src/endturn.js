@@ -34,11 +34,5 @@ async function requestEndTurn(){
   if (st.warned!==ti){ const idle=idleUnits(); if (idle.length){ st.warned=ti; st.blink=idle.map(u=>u.id); await warnAnim(idle.length); return; } }
   st.blink=null; st.warned=null; _bend();
 }
-document.addEventListener('keydown', e=>{
-  if (e.key!==' ' || e.repeat) return;
-  if (!G || G.over || G.turn!=='O' || st.busy || anyModal() || !CAMP_OR_GAME()) return;
-  if (Date.now()-LASTBUSY < 3000) return; // sécurité : 3 s après une animation ou un dialogue
-  if (st.mode!=='idle') return;
-  e.preventDefault(); requestEndTurn();
-});
+
 const CAMP_OR_GAME = () => !$('mtitle').classList.contains('on');

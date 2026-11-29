@@ -40,3 +40,5 @@ $('bquit').onclick=()=>{ if (!G || G.over || st.busy) return;
   $('mqX').textContent=t; show('mquit'); };
 $('mqNo').onclick=()=>hide('mquit');
 $('mqYes').onclick=()=>{ hide('mquit'); st.sel=null; st.mode='idle'; hideMenu(); st.busy=false; endGame('A','abandon'); };
+// naufrage : on le montre clairement
+function onWreck(t, saved, lost){ if (lost.length && U(t).naval) banner(`Le navire coule : ${lost.length} unité${lost.length>1?'s':''} perdue${lost.length>1?'s':''}`, t.side); }

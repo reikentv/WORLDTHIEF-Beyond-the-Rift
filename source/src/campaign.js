@@ -155,7 +155,7 @@ function missionCfg(id){
   if (id==='M20bis' && C.resp.brune>=7) obj.escortSafe=1;
   if (/^M21/.test(id) && C.f.infoDefenses) var visO=1;
   return {map, season:m[5], fog:!!m[6], genO:oGenFor(id), genA:aGenFor(id), palO:arc, palA:arc, fundsO:fO, fundsA:fA, armyO, armyA, obj,
-    mods:{dmgO:d.dmg, incA:d.inc*arcBonus*(1+C.resist*.02)*(C.f.tobias==='execute'&&arc>=2?.85:1), gaugeA:d.g, gmaxA:(C.f.corwinRage&&aGenFor(id)==='corwin')?.8:1, visO:visO||0}};
+    mods:{ai:C.diff, dmgO:d.dmg, incA:d.inc*arcBonus*(1+C.resist*.02)*(C.f.tobias==='execute'&&arc>=2?.85:1), gaugeA:d.g, gmaxA:(C.f.corwinRage&&aGenFor(id)==='corwin')?.8:1, visO:visO||0}};
 }
 function prisonOf(mapId){ const M=MAPS[mapId]; if (!M) return null; let best=null, bd=1e9, hq=null;
   for (const k in M.own) if (M.own[k]==='A'){ const [x,y]=k.split(',').map(Number); if (M.grid[y][x]==='H') hq=[x,y]; }

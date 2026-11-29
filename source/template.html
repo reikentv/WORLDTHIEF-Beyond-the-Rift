@@ -135,6 +135,16 @@ body.touch #bcancel.on{display:block}body.touch button{min-height:44px;min-width
 #mres .ember{position:absolute;width:4px;height:4px;background:var(--glow);box-shadow:0 0 6px var(--glow);animation:ember 3s linear infinite;opacity:0}
 @keyframes ember{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-320px);opacity:0}}
 @keyframes resIn{from{opacity:0}to{opacity:1}}@keyframes bandIn{from{transform:scaleX(.2);opacity:0}to{transform:scaleX(1);opacity:1}}@keyframes ttlIn{from{transform:scale(1.6);opacity:0}to{transform:scale(1);opacity:1}}
+#toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-30px);z-index:60;background:#2a2040;border:2px solid #8a6ae0;border-radius:10px;padding:10px 16px;max-width:620px;opacity:0;transition:.3s;pointer-events:none;font-size:14px}#toast.on{opacity:1;transform:translate(-50%,0)}#toast.bad{border-color:#e05050;background:#3a1616}
+#mpop{position:fixed;right:-360px;top:45%;z-index:58;background:#1a1424ee;border:2px solid #8a6ae0;border-right:0;border-radius:10px 0 0 10px;padding:10px 18px;transition:right .5s;display:flex;flex-direction:column;min-width:260px}#mpop.on{right:0}#mpop span{font-size:11px;color:var(--m);letter-spacing:2px}#mpop b{font-size:17px;color:var(--gold)}
+#bgdemo{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;display:none;image-rendering:pixelated;filter:brightness(.42) saturate(.8)}#bgdemo.on{display:block}
+body.demo #mtitle,body.demo #mdiff,body.demo #mending,body.demo #mslots,body.demo #mreplay,body.demo #march,body.demo #msetup,body.demo #mopt{background:radial-gradient(circle at 50% 45%,#120c1c99,#060409e6)}
+#itut{position:fixed;left:14px;top:14px;z-index:13;display:none;gap:12px;align-items:flex-start;background:#140f1ef4;border:3px solid var(--gold);border-radius:14px;padding:10px 14px 10px 10px;max-width:520px;box-shadow:0 0 18px #f0c85066}#itut.on{display:flex}
+#itut img{width:84px;height:84px;object-fit:cover;object-position:top;border-radius:8px;flex:none}#itut .who{font-weight:800;color:var(--gold)}#itut .txt{font-size:16px;line-height:1.4;margin:3px 0}#itut .x{align-self:flex-start;font-size:12px;padding:3px 8px}
+.blinkT{animation:blinkT 1s infinite;outline:3px solid var(--gold);outline-offset:2px}@keyframes blinkT{50%{outline-color:transparent;filter:brightness(1.5)}}
+table.mt{width:100%;border-collapse:collapse;font-size:14px}table.mt th{text-align:left;color:var(--m);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}table.mt td{padding:5px 6px;border-bottom:1px solid #ffffff10}table.mt .ok{color:#7ad890}table.mt .ko{color:#f08a7a}
+.krow{display:grid;grid-template-columns:1fr 150px 170px;gap:8px;align-items:center;margin:4px 0}.krow button{width:100%}
+.kfocus,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 </style></head><body>
 <div id="app">
  <div id="mapwrap"><canvas id="cv"></canvas><div id="menu"></div><div id="bubble"></div></div>
@@ -159,9 +169,8 @@ body.touch #bcancel.on{display:block}body.touch button{min-height:44px;min-width
  <label class="small" style="display:block;margin-top:10px">Musique</label><input type="range" id="ovm" min="0" max="1" step="0.05" style="width:100%">
  <label class="small" style="display:block;margin-top:6px">Effets</label><input type="range" id="ovs" min="0" max="1" step="0.05" style="width:100%">
  <p style="text-align:right;margin:14px 0 0"><button id="ofull">Plein écran</button> <button id="ookay">OK</button></p></div></div>
-<div class="modal" id="mhelp"><div class="box" style="width:520px"><h2>Commandes</h2>
- <p>• Clic sur une de tes unités → cases bleues = déplacement, rouges = portée.<br>• Clic sur une case bleue → menu d'action (Attaquer, Capturer, Débarquer, Attendre, Annuler).<br>• Case jaune = embarquer dans un transport.<br>• Clic sur un bâtiment de production libre → production.<br>• Survol d'une cible en mode attaque → bulle de prévision des dégâts.<br>• Clic droit ou Échap = annuler. Espace = passer une animation.<br>• Jauge : petit pouvoir dès la moitié, grand pouvoir quand elle est pleine.</p>
- <p class="small">Version de test : les sprites des paliers 2 et 3 sont provisoires (marque de palier) jusqu'au lot 3.</p>
+<div class="modal" id="mhelp"><div class="box" style="width:560px"><h2>Commandes</h2>
+ <p>• Survole une unité (la tienne ou une ennemie visible) : bleu = déplacement, rouge = portée.<br>• Clique une unité puis une case, ou fais-la glisser : un trait montre le chemin.<br>• Glisse ton unité sur un ennemi : prévision des dégâts, elle se place, tu confirmes.<br>• Une unité qui a bougé sans attaquer garde son déplacement restant : clique ailleurs, tu pourras la rejouer.<br>• Case jaune = embarquer dans un transport. Clic sur un bâtiment de production libre → production.<br>• Clic droit ou Échap = annuler. Espace = fin du tour (ou passer une animation).<br>• Clavier et manette : flèches/croix pour le curseur, Entrée/A pour confirmer. Réglages dans Options → Touches.<br>• Jauge : petit pouvoir dès la moitié, grand pouvoir quand elle est pleine.</p>
  <p style="text-align:right"><button id="bhelpx">Fermer</button></p></div></div>
 <div class="modal" id="mend"><div class="box" id="endbox"><img id="endimg"><div id="endt"></div><p id="endp"></p><button id="brestart">Nouvelle partie</button></div></div>
 

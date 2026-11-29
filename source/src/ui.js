@@ -126,7 +126,7 @@ function cancel(){
   if (st.mode==='unload'){ st.mode='action'; st.unload=null; openActionMenu(); return; }
   if (st.mode==='action' && st.sel && st.sel.atkN){ finishUnit(st.sel); return; } // après une 1re attaque (Feu à volonté) : on termine
   if (st.mode==='action' && st.pending){ st.sel.x=st.pending.x; st.sel.y=st.pending.y; st.sel.mvUsed=st.pending.mv; st.pending=null; }
-  st.sel=null; st.mode='idle'; st.R=null; hideMenu(); refresh();
+  st.sel=null; st.mode='idle'; st.R=null; st.path=null; hideMenu(); refresh();
 }
 function finishUnit(u){
   hideMenu();
@@ -150,7 +150,7 @@ function tileFromEvent(e){ const r=cv.getBoundingClientRect(); return {x:Math.fl
 cv.addEventListener('mousemove', e=>{ st.hover=tileFromEvent(e); updateInfo(); });
 cv.addEventListener('mouseleave', ()=>{ st.hover=null; updateInfo(); });
 cv.addEventListener('contextmenu', e=>{ e.preventDefault(); cancel(); });
-document.addEventListener('keydown', e=>{ if (e.key==='Escape'){ for (const id of ['mprod','mopt','mhelp']) if ($(id).classList.contains('on')){ hide(id); return; } cancel(); } });
+
 cv.addEventListener('click', async e=>{
   if (!G || G.over || st.busy || G.turn!=='O') return;
   const {x,y}=tileFromEvent(e); if (!inMap(x,y)) return; st.hover={x,y};
@@ -162,12 +162,8 @@ cv.addEventListener('click', async e=>{
     return; }
   if (st.mode==='move'){
     const r=st.R[x+','+y];
-    if (r && r.end){
-      const sel=st.sel; st.pending={x:sel.x,y:sel.y,mv:sel.mvUsed||0}; sel.mvUsed=(sel.mvUsed||0)+r.c; st.busy=true; await animMove(sel, pathTo(st.R,x,y)); st.busy=false;
-      if (r.load){
-        const tr=G.units.find(o=>o!==sel&&o.x===x&&o.y===y); if (tr){ G.units=G.units.filter(o=>o!==sel); sel.boardedNow=true; sel.done=true; tr.cargo.push(sel); logMsg(`${U(sel).n} embarque.`,'O'); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); return; } }
-      openActionMenu(); refresh(); return; }
-    if (u && u.side==='O' && !u.done && u!==st.sel){ st.sel=u; st.R=reach(u); refresh(); return; }
+    if (r && r.end){ await moveTo(x,y); return; }
+    if (u && u.side==='O' && !u.done && u!==st.sel){ st.sel=u; st.R=reach(u); st.path=null; refresh(); return; }
     cancel(); return; }
   if (st.mode==='action'){
     // l'unité s'est déplacée sans agir : elle garde son déplacement restant et pourra être rejouée
@@ -176,13 +172,7 @@ cv.addEventListener('click', async e=>{
       refresh(); }
     return; }
   if (st.mode==='target'){
-    if (u && u.side!=='O' && targetsFrom(st.sel,st.sel.x,st.sel.y).includes(u)){
-      const a=st.sel; st.busy=true; hideMenu(); const res=attack(a,u); a.atkN=(a.atkN||0)+1; await combatAnim(res,'O'); barkAfterAttack(res); st.busy=false; terrainDirty=true;
-      if (!G.units.includes(a)){ st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); return; }
-      if (a.atk2 && a.atkN<2 && !G.over && targetsFrom(a,a.x,a.y).length){ // Feu à volonté : deuxième attaque
-        st.pending=null; st.sel=a; st.R=null; st.mode='action';
-        showMenu([['Attaquer encore',()=>{ st.mode='target'; hideMenu(); refresh(); },'red'],['Terminer',()=>finishUnit(a)]]); refresh(); return; }
-      finishUnit(a); }
+    if (u && u.side!=='O' && targetsFrom(st.sel,st.sel.x,st.sel.y).includes(u)) await doAttack(st.sel,u);
     return; }
   if (st.mode==='unload'){
     const t=st.unload.t; const spots=unloadSpots(t,t.cargo[0]);
@@ -190,6 +180,25 @@ cv.addEventListener('click', async e=>{
       if (t.cargo.length && unloadSpots(t,t.cargo[0]).length) return; st.unload=null; finishUnit(t); }
     return; }
 });
+// déplacement vers (x,y) le long du trait dessiné (ou du plus court chemin)
+async function moveTo(x,y){
+  const sel=st.sel, r=st.R[x+','+y]; if (!r) return;
+  let path = st.path && st.path.length && st.path[st.path.length-1][0]===x && st.path[st.path.length-1][1]===y && st.path[0][0]===sel.x && st.path[0][1]===sel.y ? st.path : pathTo(st.R,x,y);
+  const cost = path===st.path ? pathCost(sel,path) : r.c; st.path=null;
+  st.pending={x:sel.x,y:sel.y,mv:sel.mvUsed||0}; sel.mvUsed=(sel.mvUsed||0)+cost; st.busy=true; await animMove(sel, path); st.busy=false;
+  if (r.load){
+    const tr=G.units.find(o=>o!==sel&&o.x===x&&o.y===y); if (tr){ G.units=G.units.filter(o=>o!==sel); sel.boardedNow=true; sel.done=true; tr.cargo.push(sel); logMsg(`${U(sel).n} embarque.`,'O'); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); return; } }
+  openActionMenu(); refresh();
+}
+function pathCost(u,p){ let c=0; for (let i=1;i<p.length;i++){ const k=costFor(U(u),p[i][0],p[i][1]); c+=k==null?99:k; } return c; }
+async function doAttack(a,u){
+  st.busy=true; hideMenu(); const res=attack(a,u); a.atkN=(a.atkN||0)+1; await combatAnim(res,'O'); barkAfterAttack(res); st.busy=false; terrainDirty=true;
+  if (!G.units.includes(a)){ st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); return; }
+  if (a.atk2 && a.atkN<2 && !G.over && targetsFrom(a,a.x,a.y).length){ // Feu à volonté : deuxième attaque
+    st.pending=null; st.sel=a; st.R=null; st.mode='action';
+    showMenu([['Attaquer encore',()=>{ st.mode='target'; hideMenu(); refresh(); },'red'],['Terminer',()=>finishUnit(a)]]); refresh(); return; }
+  finishUnit(a);
+}
 // ---------- production ----------
 function openProd(x,y){
   const p=$('prod'); p.innerHTML=''; $('prodh').textContent=TINFO[G.map[y][x]].n; $('prodt').textContent=money(G.funds.O);
@@ -197,7 +206,7 @@ function openProd(x,y){
   if (!list.length) p.innerHTML='<p class="m">Rien à produire ici à ce palier.</p>';
   for (const o of list){ const d=o.def;
     const row=document.createElement('div'); row.className='row'+(o.ok?'':' no');
-    const c=document.createElement('canvas'); c.width=16; c.height=16; c.getContext('2d').drawImage(spr(SPRITE_OF.O[d.fam],'O',false,d.pal),0,0);
+    const c=document.createElement('canvas'); c.width=16; c.height=16; c.getContext('2d').drawImage(spr(SPRITE_OF.O[d.fam],tintKey('O'),false,d.pal),0,0);
     const lab=document.createElement('div'); lab.style.flex='1'; lab.innerHTML=`<b>${d.n}</b><div class="small">${FAMN[d.fam]} · dépl. ${d.mv} · ${d.rng[1]?'portée '+(d.rng[0]===d.rng[1]?d.rng[0]:d.rng.join('–')):'transport/soutien'}${o.why?' · '+o.why:''}</div>`;
     const pr=document.createElement('b'); pr.textContent=money(o.cost); pr.style.color='var(--gold)';
     row.append(c,lab,pr); if (o.ok) row.onclick=()=>{ sfx('prod'); produce('O',d,x,y); hide('mprod'); refresh(); };
@@ -234,7 +243,7 @@ function animMove(u, path){
     const step=OPT.speed==='rapide'?35:70, t0=performance.now(); st.anim={u,px:u.x*T,py:u.y*T};
     const tick=now=>{ const k=Math.max(0,(now-t0)/step), i=Math.floor(k);
       if (i>=path.length-1){ u.x=path[path.length-1][0]; u.y=path[path.length-1][1]; st.anim=null; res(); return; }
-      const f=k-i, [ax,ay]=path[i], [bx,by]=path[i+1]; st.anim.px=Math.round((ax+(bx-ax)*f)*T); st.anim.py=Math.round((ay+(by-ay)*f)*T); requestAnimationFrame(tick); };
+      const f=k-i, [ax,ay]=path[i], [bx,by]=path[i+1]; if (bx!==ax) u.face = bx<ax?'L':'R'; st.anim.px=Math.round((ax+(bx-ax)*f)*T); st.anim.py=Math.round((ay+(by-ay)*f)*T); requestAnimationFrame(tick); };
     requestAnimationFrame(tick); });
 }
 let skipFx=null;
@@ -334,6 +343,7 @@ function sidePanels(){
   const ho=hqOf('O'), ha=hqOf('A'); const oRight = oRightOf(ho,ha); ORIGHT=oRight;
   $('pO').style.order=oRight?3:1; $('pA').style.order=oRight?1:3; $('mid').style.order=2;
   $('pO').classList.toggle('r',oRight); $('pA').classList.toggle('r',!oRight);
+  for (const sd of ['O','A']){ const c=tintOf(sd); $('p'+sd).style.borderColor=c[0]; $('p'+sd).querySelector('.nm').style.color=c[2]; }
   const f=$('fullsay'); f.style.left=oRight?'auto':'12px'; f.style.right=oRight?'12px':'auto';
 }
 // ---------- écran de réglage (test du lot 1) ----------

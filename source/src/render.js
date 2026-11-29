@@ -2,6 +2,14 @@
 // ======================= RENDU (style validé de M1) =======================
 function hh(x,y,s=0){ let v=(x*374761393+y*668265263+s*2246822519)>>>0; v=Math.imul(v^(v>>>13),1274126177)>>>0; return ((v^(v>>>16))>>>0)/4294967296; }
 const TEAMC = {O:['#7a5ad8','#46309a','#b29cf6'], A:['#d83838','#8a1e1e','#f68070'], N:['#b0b0bc','#74747e','#dcdce4']};
+// teintes par général : chaque armée garde la famille de couleur de son camp (violets / rouges)
+const GTINT = {
+  'O:varenko':['#5a2ab8','#2e1270','#9a70e8'], 'O:kessler':['#6a48ff','#3418b8','#b0a0ff'], 'O:serena':['#a68ae4','#6650aa','#dccaf8'],
+  'O:veyne':['#7c6c9c','#463a5e','#b4a8c8'], 'O:pip':['#a830d0','#5e1478','#dc86f4'], 'O:pipE':['#a830d0','#5e1478','#dc86f4'], 'O:corwinO':['#4e3478','#26143c','#8066a8'],
+  'A:brune':['#b44c30','#6a2414','#e48464'], 'A:corwin':['#8e1e3e','#4e0c20','#cc5c7c'], 'A:odran':['#d23c6e','#821c40','#f28cac'],
+  'A:tobias':['#bc6a2a','#6e3810','#eca474'], 'A:gaspard':['#ec2a1e','#940e08','#ff7c62'] };
+function tintKey(side){ if (!side || side==='N') return 'N'; const g=G&&G.gen?G.gen[side]:null; const k=side+':'+g; return GTINT[k]?k:side; }
+const tintOf = side => TEAMC[side]||GTINT[tintKey(side)]||TEAMC[tintKey(side)]||TEAMC.N;
 const K = '#1a1424';
 function pal(){
   const s=G.season;
@@ -19,7 +27,7 @@ function spr(name, team, flip, palier){
   if (sprCache[key]) return sprCache[key];
   const rows=SPR[name]||SPR.legion, h=rows.length, w=Math.max(...rows.map(r=>r.length));
   const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
-  const tc=TEAMC[team]||TEAMC.N; const tp={r:tc[0],R:tc[1],l:tc[2]};
+  const tc=TEAMC[team]||GTINT[team]||TEAMC.N; const tp={r:tc[0],R:tc[1],l:tc[2]};
   for (let j=0;j<h;j++) for (let i=0;i<w;i++){ const ch=rows[j][i]||'.'; if (ch==='.') continue;
     x.fillStyle=tp[ch]||SPAL[ch]||'#f0f'; x.fillRect(flip?w-1-i:i,j,1,1); }
   if (palier>1){ // marque de palier (sprites définitifs au lot 3)
@@ -27,11 +35,14 @@ function spr(name, team, flip, palier){
     for (let p=0;p<palier;p++) x.fillRect((flip?12:1)+p*2,1,1,2); }
   return sprCache[key]=c;
 }
+// orientation : chaque unité regarde vers l'ennemi, puis dans le sens de son dernier déplacement
+function faceLeft(u){ if (u.face) return u.face==='L'; const oR=(typeof ORIGHT==='undefined')?true:ORIGHT; return u.side==='O' ? oR : !oR; }
 function unitSprite(u, grey){
   const d=U(u), base=u.machine?'machine':(u.convoy||u.escort)?'convoi':u.msg?'messager':SPRITE_OF[d.side][d.fam];
-  const c=spr(base, u.side, u.side==='O', (u.machine||u.convoy||u.escort||u.msg)?0:d.pal);
+  const tk=tintKey(u.side), left=faceLeft(u);
+  const c=spr(base, tk, left, (u.machine||u.convoy||u.escort||u.msg)?0:d.pal);
   if (!grey) return c;
-  const k='g'+c.width+base+u.side+d.pal; if (sprCache[k]) return sprCache[k];
+  const k='g'+c.width+base+tk+d.pal+(left?'L':'R'); if (sprCache[k]) return sprCache[k];
   const g=document.createElement('canvas'); g.width=c.width; g.height=c.height; const x=g.getContext('2d'); x.drawImage(c,0,0);
   const im=x.getImageData(0,0,g.width,g.height); for (let i=0;i<im.data.length;i+=4){ const v=(im.data[i]*.3+im.data[i+1]*.59+im.data[i+2]*.11)*.62; im.data[i]=im.data[i+1]=im.data[i+2]=v; }
   x.putImageData(im,0,0); return sprCache[k]=g;
@@ -121,7 +132,7 @@ function mountain(x,X,Y){
   x.fillStyle='#f8f8ff'; x.beginPath(); x.moveTo(X+8,Y-3); x.lineTo(X+5,Y+3); x.lineTo(X+8,Y+2); x.lineTo(X+11,Y+3); x.fill();
 }
 function building(x,t,X,Y,o){
-  const tc=TEAMC[o||'N']; const [c,d,l]=tc;
+  const tc=o?GTINT[tintKey(o)]||TEAMC[o]:TEAMC.N; const [c,d,l]=tc;
   x.fillStyle='rgba(20,30,20,.35)'; x.fillRect(X+4,Y+13,14,3);
   const box=(a,b,w,h,col)=>{ x.fillStyle=K; x.fillRect(X+a-1,Y+b-1,w+2,h+2); x.fillStyle=col; x.fillRect(X+a,Y+b,w,h); };
   if (t==='ville'){ box(3,6,10,9,'#f0e4c8'); x.fillStyle=K; x.beginPath(); x.moveTo(X,Y+7); x.lineTo(X+8,Y-2); x.lineTo(X+16,Y+7); x.fill();
@@ -135,7 +146,11 @@ function building(x,t,X,Y,o){
   if (t==='caserne'){ box(0,6,16,9, o==='O'?'#9698aa':'#aa7846'); x.fillStyle=c; x.fillRect(X,Y+3,16,4); x.fillStyle=l; x.fillRect(X+2,Y+3,12,1); x.fillStyle='#3c3232'; x.fillRect(X+5,Y+10,6,5); x.fillStyle=K; x.fillRect(X+15,Y-4,1,10); x.fillStyle=c; x.fillRect(X+16,Y-4,4,3); return; }
   if (t==='usine'){ box(0,5,16,10, o==='O'?'#82849a':'#966e50'); x.fillStyle=c; x.fillRect(X,Y+4,16,3); x.fillStyle=K; x.fillRect(X+1,Y-4,4,9); x.fillStyle=o==='O'?'#9698aa':'#aa5038'; x.fillRect(X+2,Y-3,2,8);
     x.fillStyle='rgba(200,200,210,.8)'; x.beginPath(); x.arc(X+4,Y-7,3,0,7); x.fill(); x.fillStyle=o==='O'?'#4ef0f0':'#ffb040'; x.fillRect(X+6,Y+9,5,5); return; }
-  if (t==='base'){ box(1,7,14,8,'#8c8e9c'); x.fillStyle=c; x.beginPath(); x.arc(X+8,Y+8,7,Math.PI,0); x.fill(); x.fillStyle=K; x.fillRect(X+4,Y+11,8,4); x.fillStyle='#f0f0f0'; x.fillRect(X+2,Y+15,12,1); return; }
+  if (t==='base'){ // piste d'envol, petit hangar et tour de contrôle
+    x.fillStyle=K; x.fillRect(X-1,Y+10,18,6); x.fillStyle='#5c5e68'; x.fillRect(X,Y+11,16,4); x.fillStyle='#f4f4f4'; for (let i=1;i<16;i+=4) x.fillRect(X+i,Y+13,2,1);
+    x.fillStyle=c; x.fillRect(X,Y+11,1,4); x.fillRect(X+15,Y+11,1,4);
+    box(1,4,8,6, o==='O'?'#8c8e9c':'#a88a64'); x.fillStyle=c; x.fillRect(X+1,Y+3,8,2); x.fillStyle='#2a2430'; x.fillRect(X+3,Y+6,4,4);
+    box(12,-2,3,12,'#b8bac4'); x.fillStyle=K; x.fillRect(X+10,Y-5,7,4); x.fillStyle=l; x.fillRect(X+11,Y-4,5,2); x.fillStyle=c; x.fillRect(X+13,Y-7,1,2); return; }
   if (t==='port'){ x.fillStyle='#8a5a2e'; x.fillRect(X+1,Y+9,14,4); x.fillStyle=K; x.fillRect(X+1,Y+13,14,1); box(4,3,8,6,'#e0d4b8'); x.fillStyle=c; x.fillRect(X+3,Y+1,10,3); x.fillStyle=K; x.fillRect(X+12,Y-3,1,6); return; }
 }
 // --- dessin d'une frame ---

@@ -3,7 +3,7 @@
 let SLOT = 1;
 const slotKey = n => 'wt_campagne_'+n;
 // ancienne sauvegarde unique → emplacement 1
-try{ const old=localStorage.getItem('wt_campagne'); if (old && !localStorage.getItem(slotKey(1))){ localStorage.setItem(slotKey(1),old); } if (old) localStorage.removeItem('wt_campagne'); }catch(e){}
+try{ const old=localStorage.getItem('wt_campagne'); if (old) localStorage.setItem('wt_secours_ancienne', old); if (old && !localStorage.getItem(slotKey(1))){ localStorage.setItem(slotKey(1),old); } if (old) localStorage.removeItem('wt_campagne'); }catch(e){}
 saveC = function(){ if (!C) return; C.slot=SLOT; try{ localStorage.setItem(slotKey(SLOT), JSON.stringify(C)); }catch(e){} };
 loadC = function(n){ n=n||SLOT; try{ const s=localStorage.getItem(slotKey(n)); if (s){ C=JSON.parse(s); SLOT=n; return C; } }catch(e){} return null; };
 function slotInfo(n){ try{ const s=localStorage.getItem(slotKey(n)); if (!s) return null; const c=JSON.parse(s);
@@ -12,7 +12,7 @@ function slotInfo(n){ try{ const s=localStorage.getItem(slotKey(n)); if (!s) ret
 // sauvegarde automatique au début de chaque tour d'Ostral (partie en cours)
 function autoSaveTurn(){ if (!CAMP || !C || !G || G.over || G.turn!=='O') return; C.mid=JSON.stringify(G); C.t=Date.now(); saveC(); }
 function resumeMid(){
-  const g=JSON.parse(C.mid); G=g; for (const s of ['O','A']) if (GEN[G.gen[s]]&&GEN[G.gen[s]].none) G.gmax[s]=Infinity;
+  let g=null; try{ g=JSON.parse(C.mid); }catch(e){} if (!g){ C.mid=null; return startMission(C.cur); } G=g; for (const s of ['O','A']) if (GEN[G.gen[s]]&&GEN[G.gen[s]].none) G.gmax[s]=Infinity;
   CAMP=true; screen(null); hide('mhq'); hide('mtitle'); hide('mslots');
   sidePanels(); terrainDirty=true; layout(); st.sel=null; st.mode='idle'; st.busy=false; $('log').innerHTML='';
   $('imgO').src=portrait(G.gen.O); $('imgA').src=portrait(G.gen.A); refresh.wasFull=false; refresh(); banner(MIS[C.cur][0],'O');
@@ -25,7 +25,7 @@ function openSlots(mode){ // mode : 'charger' ou 'nouvelle'
     row.innerHTML=`<b style="width:26px">${n}</b><div style="flex:1">${inf?inf.txt+'<div class="small">'+inf.diff+(inf.t?' · '+new Date(inf.t).toLocaleString('fr-FR'):'')+'</div>':'<span class="m">Vide</span>'}</div>`;
     const bt=(l,f,dis)=>{ const b=document.createElement('button'); b.textContent=l; b.onclick=f; if (dis) b.disabled=true; row.appendChild(b); };
     if (mode==='nouvelle') bt(inf?'Écraser':'Choisir',()=>{ if (inf && !confirm(`Écraser l'emplacement ${n} ?`)) return; SLOT=n; hide('mslots'); show('mdiff'); });
-    else { bt('Charger',()=>{ loadC(n); hide('mslots'); if (C.finished) { openHQ(); return; } if (C.cur && C.mid) resumeMid(); else if (C.cur) startMission(C.cur); else advance(); }, !inf);
+    else { bt('Charger',()=>{ if (!loadC(n)) return; hide('mslots'); if (C.finished) { openHQ(); return; } if (C.cur && C.mid) resumeMid(); else if (C.cur) startMission(C.cur); else advance(); }, !inf);
       bt('Exporter',()=>exportSlot(n), !inf); bt('Importer',()=>importSlot(n));
       bt('Effacer',()=>{ if (confirm(`Effacer l'emplacement ${n} ?`)){ localStorage.removeItem(slotKey(n)); openSlots(mode); } }, !inf); }
     box.appendChild(row); }
@@ -43,7 +43,7 @@ const _openTitle2 = openTitle;
 openTitle = function(){ _openTitle2(); let last=null, lt=-1;
   for (let n=1;n<=5;n++){ const i=slotInfo(n); if (i && !i.c.finished && (i.t||0)>=lt){ lt=i.t||0; last=n; } }
   $('tCont').style.display=''; $('tCont').disabled=!last; $('tCont').title=last?'':'Aucune campagne en cours'; $('tCont').dataset.slot=last||''; };
-$('tCont').onclick=()=>{ const n=+$('tCont').dataset.slot; if (!n) return; loadC(n); hide('mtitle'); if (C.cur && C.mid) resumeMid(); else if (C.cur) startMission(C.cur); else advance(); };
+$('tCont').onclick=()=>{ const n=+$('tCont').dataset.slot; if (!n || !loadC(n)) return; hide('mtitle'); if (C.cur && C.mid) resumeMid(); else if (C.cur) startMission(C.cur); else advance(); };
 $('tLoad').onclick=()=>{ hide('mtitle'); openSlots('charger'); };
 $('tNew').onclick=()=>{ hide('mtitle'); openSlots('nouvelle'); };
 

@@ -1,0 +1,91 @@
+"use strict";
+// ======================= CLAVIER ET MANETTE : actions réglables (onglet Touches des Options) =======================
+const ACTIONS = [
+  ['confirmer','Confirmer / sélectionner','Enter',0], ['annuler','Annuler / retour','Escape',1], ['finTour','Fin du tour',' ',9],
+  ['petit','Petit pouvoir','q',4], ['grand','Grand pouvoir','e',5], ['suivante','Unité suivante','Tab',2],
+  ['haut','Curseur haut','ArrowUp',12], ['bas','Curseur bas','ArrowDown',13], ['gauche','Curseur gauche','ArrowLeft',14], ['droite','Curseur droite','ArrowRight',15],
+  ['options','Options','o',8]];
+OPT.keys = Object.assign(Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]])), OPT.keys||{});
+OPT.pad  = Object.assign(Object.fromEntries(ACTIONS.map(a=>[a[0],a[3]])), OPT.pad||{});
+const keyName = k => ({' ':'Espace','Enter':'Entrée','Escape':'Échap','Tab':'Tab','ArrowUp':'↑','ArrowDown':'↓','ArrowLeft':'←','ArrowRight':'→'}[k] || (k.length===1?k.toUpperCase():k));
+const PADN = ['A','B','X','Y','LB','RB','LT','RT','Select','Start','Stick G','Stick D','Croix ↑','Croix ↓','Croix ←','Croix →'];
+const actOfKey = k => { for (const a in OPT.keys) if ((OPT.keys[a]||'').toLowerCase()===k.toLowerCase()) return a; return null; };
+// --- ce qui est au premier plan ---
+const topLayer = () => {
+  for (const id of ['mkeys','mquit','mtab','mchoice','mrev','mopt','mhelp','mprod','mend','mslots','mdiff','march','mreplay','msetup','mending','mroute','mhq','mtitle']) if ($(id) && $(id).classList.contains('on')) return $(id);
+  if ($('menu').style.display==='flex') return $('menu');
+  return null; };
+const inGame = () => G && !G.over && G.turn==='O' && !st.busy && !topLayer() && !$('scene').classList.contains('on') && !$('mres').classList.contains('on') && !$('powerfx').classList.contains('on');
+function focusables(layer){ return [...layer.querySelectorAll('button, select, input, .rc')].filter(b=>!b.disabled && b.offsetParent!==null); }
+function moveFocus(layer, d){ const L=focusables(layer); if (!L.length) return; let i=L.indexOf(document.activeElement); i = i<0 ? 0 : (i+d+L.length)%L.length; L[i].focus(); L[i].classList.add('kfocus'); }
+document.addEventListener('focusin', e=>{ document.querySelectorAll('.kfocus').forEach(x=>{ if (x!==e.target) x.classList.remove('kfocus'); }); });
+function clickTile(x,y){ const r=cv.getBoundingClientRect(), s=T*VIEW.scale; const ev={clientX:r.left+(x+.5)*s, clientY:r.top+(y+.5)*s, bubbles:true};
+  cv.dispatchEvent(new MouseEvent('mousemove',ev)); cv.dispatchEvent(new MouseEvent('click',ev)); }
+function cursorMove(dx,dy){ if (!G) return; const h=st.hover||{x:Math.floor(G.W/2),y:Math.floor(G.H/2)};
+  const x=Math.max(0,Math.min(G.W-1,h.x+dx)), y=Math.max(0,Math.min(G.H-1,h.y+dy)); st.hover={x,y};
+  if (typeof updatePath==='function' && st.mode==='move') updatePath(st.hover); updateInfo(); }
+function nextUnit(){ const L=G.units.filter(u=>u.side==='O'&&!u.done&&!u.panne); if (!L.length) return; NU.i=(NU.i+1)%L.length; const u=L[NU.i]; st.hover={x:u.x,y:u.y}; updateInfo(); }
+const NU={i:-1};
+// une action, d'où qu'elle vienne (clavier ou manette)
+function doAction(a){
+  const layer=topLayer();
+  if ($('mres').classList.contains('on')){ if (a==='confirmer'||a==='annuler') $('mres').click(); return true; }
+  if ($('scene').classList.contains('on')){ if (a==='confirmer') $('scene').click(); return true; }
+  if ($('powerfx').classList.contains('on')){ if (a==='confirmer' && skipFx) skipFx(); return true; }
+  if (layer){
+    if (a==='haut'||a==='gauche'){ moveFocus(layer,-1); return true; }
+    if (a==='bas'||a==='droite'){ moveFocus(layer,1); return true; }
+    if (a==='confirmer'){ const f=document.activeElement; if (f && layer.contains(f) && f.click){ f.click(); return true; } moveFocus(layer,0); return true; }
+    if (a==='annuler'){ if (layer.id==='menu'){ cancel(); return true; } for (const id of ['mkeys','mtab','mopt','mhelp','mprod','mquit']) if (layer.id===id){ hide(id); return true; } return false; }
+    return false; }
+  if (!inGame()) return false;
+  if (a==='haut') cursorMove(0,-1); else if (a==='bas') cursorMove(0,1); else if (a==='gauche') cursorMove(-1,0); else if (a==='droite') cursorMove(1,0);
+  else if (a==='confirmer'){ const h=st.hover||{x:0,y:0}; clickTile(h.x,h.y); }
+  else if (a==='annuler') cancel();
+  else if (a==='finTour'){ if (st.mode==='idle' && Date.now()-LASTBUSY>=3000) requestEndTurn(); }
+  else if (a==='petit') powerClick('p'); else if (a==='grand') powerClick('g');
+  else if (a==='suivante') nextUnit();
+  else if (a==='options') $('bopt').onclick();
+  else return false;
+  return true;
+}
+// clavier
+document.addEventListener('keydown', e=>{
+  if (REBIND.on) return;
+  if (['INPUT','SELECT'].includes((document.activeElement||{}).tagName) && !e.key.startsWith('Arrow') && e.key!=='Escape') return;
+  const a=actOfKey(e.key); if (!a) return;
+  if (a==='finTour' && !inGame()) return; // Espace sert aussi à faire défiler les dialogues
+  if (a==='confirmer' && ($('scene').classList.contains('on'))) return; // la scène gère déjà Entrée
+  if (doAction(a)){ e.preventDefault(); e.stopPropagation(); }
+}, true);
+// manette : on lit les boutons à chaque image
+const PAD={prev:[], t:0, rep:{}};
+(function padLoop(){
+  const gps=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[]; const gp=gps[0];
+  if (gp){ const now=performance.now(); const pressed=gp.buttons.map(b=>b.pressed||b.value>.5);
+    // stick gauche = croix
+    const ax=gp.axes[0]||0, ay=gp.axes[1]||0; if (ay<-.6) pressed[12]=true; if (ay>.6) pressed[13]=true; if (ax<-.6) pressed[14]=true; if (ax>.6) pressed[15]=true;
+    if (REBIND.on && REBIND.pad){ const i=pressed.findIndex((p,k)=>p&&!PAD.prev[k]); if (i>=0) rebindDone(i); }
+    else pressed.forEach((p,i)=>{ const a=Object.keys(OPT.pad).find(k=>OPT.pad[k]===i); if (!a) return;
+      const first=p && !PAD.prev[i], held=p && PAD.prev[i] && ['haut','bas','gauche','droite'].includes(a) && now-(PAD.rep[i]||0)>140;
+      if (first){ PAD.rep[i]=now+180; doAction(a); } else if (held){ PAD.rep[i]=now; doAction(a); } });
+    PAD.prev=pressed; }
+  requestAnimationFrame(padLoop); })();
+window.addEventListener('gamepadconnected', e=>{ if (typeof toast==='function') toast('Manette connectée : '+(e.gamepad.id||'').split('(')[0]); });
+// ---------- onglet Touches ----------
+const REBIND={on:false,act:null,pad:false};
+function openKeys(){ const b=$('mkeysL'); b.innerHTML='';
+  for (const [k,label] of ACTIONS){ const r=document.createElement('div'); r.className='krow';
+    r.innerHTML=`<span>${label}</span><button data-a="${k}" data-t="k">${keyName(OPT.keys[k])}</button><button data-a="${k}" data-t="p">${PADN[OPT.pad[k]]||'—'}</button>`; b.appendChild(r); }
+  b.querySelectorAll('button').forEach(x=>x.onclick=()=>{ REBIND.on=true; REBIND.act=x.dataset.a; REBIND.pad=x.dataset.t==='p'; x.textContent=REBIND.pad?'Appuie sur un bouton…':'Appuie sur une touche…'; });
+  show('mkeys'); }
+function rebindDone(v){ const a=REBIND.act; if (REBIND.pad){ for (const k in OPT.pad) if (OPT.pad[k]===v) OPT.pad[k]=OPT.pad[a]; OPT.pad[a]=v; }
+  else { for (const k in OPT.keys) if (OPT.keys[k]===v) OPT.keys[k]=OPT.keys[a]; OPT.keys[a]=v; }
+  REBIND.on=false; saveOpt(); openKeys(); }
+document.addEventListener('keydown', e=>{ if (!REBIND.on || REBIND.pad) return; e.preventDefault(); e.stopPropagation(); if (e.key==='Escape' && false) return; rebindDone(e.key); }, true);
+(()=>{ const m=document.createElement('div'); m.className='modal'; m.id='mkeys'; m.style.zIndex=27;
+  m.innerHTML='<div class="box" style="width:560px"><h2>Touches</h2><div class="krow small"><span>Action</span><span>Clavier</span><span>Manette</span></div><div id="mkeysL"></div><p style="display:flex;justify-content:space-between;margin:12px 0 0"><button id="mkeysR">Rétablir par défaut</button><button id="mkeysOk">OK</button></p></div>';
+  document.body.appendChild(m);
+  $('mkeysOk').onclick=()=>{ REBIND.on=false; hide('mkeys'); };
+  $('mkeysR').onclick=()=>{ OPT.keys=Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]])); OPT.pad=Object.fromEntries(ACTIONS.map(a=>[a[0],a[3]])); saveOpt(); openKeys(); };
+  const b=document.createElement('button'); b.textContent='Touches'; b.onclick=openKeys; $('ofull').parentElement.insertBefore(b,$('ofull')); })();
