@@ -42,7 +42,7 @@ $('slBack').onclick=()=>{ hide('mslots'); openTitle(); };
 const _openTitle2 = openTitle;
 openTitle = function(){ _openTitle2(); let last=null, lt=-1;
   for (let n=1;n<=5;n++){ const i=slotInfo(n); if (i && !i.c.finished && (i.t||0)>=lt){ lt=i.t||0; last=n; } }
-  $('tCont').style.display = last?'':'none'; $('tCont').dataset.slot=last||''; };
+  $('tCont').style.display=''; $('tCont').disabled=!last; $('tCont').title=last?'':'Aucune campagne en cours'; $('tCont').dataset.slot=last||''; };
 $('tCont').onclick=()=>{ const n=+$('tCont').dataset.slot; if (!n) return; loadC(n); hide('mtitle'); if (C.cur && C.mid) resumeMid(); else if (C.cur) startMission(C.cur); else advance(); };
 $('tLoad').onclick=()=>{ hide('mtitle'); openSlots('charger'); };
 $('tNew').onclick=()=>{ hide('mtitle'); openSlots('nouvelle'); };

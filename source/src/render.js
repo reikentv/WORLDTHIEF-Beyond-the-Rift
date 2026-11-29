@@ -79,8 +79,19 @@ function drawTerrain(){
       const px=tx*T+a, py=ty*T+b; put(px,py, edge?'#ac8c56': hh(px,py,70)<.12?'#e8d096': (frozen?'#e6dcc4':'#d6ba7c')); } }
   // ponts
   for (let ty=0;ty<H;ty++) for (let tx=0;tx<W;tx++){ if (G.map[ty][tx]!=='pont') continue;
-    const vert = tAt(tx,ty-1) && !isWaterT(tAt(tx,ty-1)) && tAt(tx,ty+1) && !isWaterT(tAt(tx,ty+1)) && !(tAt(tx-1,ty)&&!isWaterT(tAt(tx-1,ty)));
-    for (let b=2;b<14;b++) for (let a=0;a<T;a++){ const [px,py]=vert?[tx*T+b,ty*T+a]:[tx*T+a,ty*T+b]; let col='#966234'; if (a%4===0) col='#643e1e'; if (b===2||b===13) col='#643e1e'; if (b===3||b===12) col='#be8850'; put(px,py,col); } }
+    // sens du pont : on suit la file de cases « pont », puis la terre aux extrémités
+    const isP=(a,b)=>tAt(a,b)==='pont', land=(a,b)=>tAt(a,b) && !isWaterT(tAt(a,b));
+    let vert;
+    if (isP(tx,ty-1)||isP(tx,ty+1)) vert = !(isP(tx-1,ty)||isP(tx+1,ty));
+    else if (isP(tx-1,ty)||isP(tx+1,ty)) vert = false;
+    else vert = land(tx,ty-1) && land(tx,ty+1) && !land(tx-1,ty);
+    if (isP(tx,ty-1)||isP(tx,ty+1)){ // file verticale : on vérifie que les bouts touchent la terre en haut/bas
+      let a=ty; while(isP(tx,a-1)) a--; let b=ty; while(isP(tx,b+1)) b++;
+      if (!(land(tx,a-1)||land(tx,b+1)) && (land(tx-1,ty)||land(tx+1,ty))) vert=false; }
+    // pont large (plusieurs files côte à côte) : on soude les files, bords seulement à l'extérieur
+    const sideA = vert ? isP(tx-1,ty) : isP(tx,ty-1), sideB = vert ? isP(tx+1,ty) : isP(tx,ty+1);
+    const b0 = sideA?0:2, b1 = sideB?T:14;
+    for (let b=b0;b<b1;b++) for (let a=0;a<T;a++){ const [px,py]=vert?[tx*T+b,ty*T+a]:[tx*T+a,ty*T+b]; let col='#966234'; if (a%4===0) col='#643e1e'; if ((b===2&&!sideA)||(b===13&&!sideB)) col='#643e1e'; if ((b===3&&!sideA)||(b===12&&!sideB)) col='#be8850'; put(px,py,col); } }
   x.putImageData(im,0,0);
   // faille : tourbillon
   if (G.faille.length){ const cx=G.faille.reduce((a,f)=>a+f[0],0)/G.faille.length*T+8, cy=G.faille.reduce((a,f)=>a+f[1],0)/G.faille.length*T+8;
@@ -165,6 +176,7 @@ function drawUnit(bx,u,px,py,f){
   bx.fillStyle='rgba(10,20,10,.4)'; bx.beginPath(); bx.ellipse(px+8,py+14,5,2,0,0,7); bx.fill();
   const grey = (u.done && u.side===G.turn && !G.over) || u.panne;
   if (G.power[u.side]){ bx.fillStyle=u.side==='O'?'rgba(180,140,255,.35)':'rgba(255,120,100,.35)'; bx.fillRect(px+1,py+1,14,14); }
+  if (st.blink && st.blink.includes(u.id) && !u.done && Math.floor(f/18)%2===0){ bx.strokeStyle='#ffe680'; bx.lineWidth=1; bx.strokeRect(px+.5,py+.5,15,15); bx.fillStyle='rgba(255,230,128,.30)'; bx.fillRect(px+1,py+1,14,14); }
   bx.drawImage(unitSprite(u,grey),px,py-1-(air?3:0)+bob);
   if (u.hp<100) drawDigit(bx,disp(u.hp),px+12,py+10);
   if (u.cargo.length){ bx.fillStyle='#f0c850'; bx.fillRect(px+1,py+1,3,3); }

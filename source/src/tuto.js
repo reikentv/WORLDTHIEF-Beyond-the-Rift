@@ -34,9 +34,10 @@ let TSEEN={}; try{ TSEEN=JSON.parse(localStorage.getItem('wt_tuto')||'{}'); }cat
 async function tuto(k){
   if (OPT.tuto===false || TSEEN[k] || !TUTO[k]) return;
   TSEEN[k]=1; try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){}
-  const wasBusy=st.busy; st.busy=true;
+  // on ne bloque que si personne d'autre ne bloquait ; sinon on laisse l'action en cours libérer elle-même
+  const mine=!st.busy; if (mine) st.busy=true;
   await playLines(TUTO[k].map(([w,e,t])=>({w,e,t})));
-  st.busy=wasBusy;
+  if (mine) st.busy=false; if (typeof refresh==='function' && G) refresh();
 }
 // tutoriels déclenchés au début d'une mission
 async function missionTutos(id){

@@ -53,13 +53,13 @@ function refresh(){
   $('objl').innerHTML = objText();
   $('who').innerHTML = G.turn==='O' ? '<span class="ost">Ton tour</span>' : '<span class="ald">Tour d\'Aldaria…</span>';
   for (const s of ['O','A']){ const g=GEN[G.gen[s]], p=$('p'+s);
-    p.querySelector('.nm').textContent=g.n; p.querySelector('.funds').textContent=fmt(G.funds[s])+' ¤';
-    p.querySelector('.pal').textContent='Palier '+G.pal[s]+(G.power[s]?' · '+g[G.power[s]].n+' actif':''); }
+    p.querySelector('.nm').textContent=g.n; p.querySelector('.funds').textContent=money(G.funds[s],s);
+    p.querySelector('.pal').textContent='Palier '+G.pal[s]+(G.power[s]?' · '+powDef(G.gen[s],G.power[s],s).n+' actif':''); }
   $('pA').querySelector('.hidden').style.visibility = $('imgA').style.visibility = GEN[G.gen.A].none?'hidden':'visible';
   // jauge du joueur visible, jauge ennemie cachée
   const m=$('meterO'); m.querySelector('i').style.width=(G.power.O?100:100*G.meter.O/G.gmax.O)+'%'; m.classList.toggle('full', canPower('O','g'));
   $('bp').disabled = !(G.turn==='O'&&!st.busy&&!G.over&&canPower('O','p')); $('bg').disabled = !(G.turn==='O'&&!st.busy&&!G.over&&canPower('O','g'));
-  const go=GEN[G.gen.O]; $('bp').textContent='Petit : '+go.p.n; $('bg').textContent='Grand : '+go.g.n; $('bp').title=go.p.d; $('bg').title=go.g.d;
+  const go=GEN[G.gen.O], gp=powDef(G.gen.O,'p','O'), gg=powDef(G.gen.O,'g','O'); $('bp').textContent='Petit : '+gp.n; $('bg').textContent='Grand : '+gg.n; $('bp').title=gp.d; $('bg').title=gg.d;
   $('bend').disabled = G.turn!=='O'||st.busy||G.over;
   if (!refresh.wasFull && canPower('O','p')) sayFull(canPower('O','g')?go.full:null);
   refresh.wasFull = canPower('O','p') && !G.power.O;
@@ -91,6 +91,9 @@ function updateInfo(){
     if (tags.length) s+=`<div class="m">${tags.join(' · ')}</div>`; }
   const o=G.own[h.y][h.x]; const ow=ti.prop?(o==null?' (neutre)':o==='O'?' <span class="ost">(Ostral)</span>':' <span class="ald">(Aldaria)</span>'):'';
   s+=`<div class="t" style="margin-top:4px">${ti.n}${ow}</div><div>Défense <span class="stars">${'★'.repeat(ti.def)||'—'}</span>${G.fog&&!V.has(h.x+','+h.y)?' · <span class="m">dans le brouillard</span>':''}</div>`;
+  if (ti.prop){ const side=o||'O'; let inc=1000; if (o==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
+    s+=`<div class="gold">Rapporte ${money(inc,side)} par tour${o==null?' à qui le capture':''}</div>`;
+    if (BUILDS[t]) s+=`<div class="m">Produit : ${BUILDS[t].map(f=>FAMN[f]).join(', ')}</div>`; }
   const c=G.capt[h.x+','+h.y]; if (c) s+='<div class="m">Capture en cours : encore 1 tour.</div>';
   el.innerHTML=s;
 }
@@ -121,18 +124,19 @@ function cancel(){
   if (st.mode==='pick'){ st.mode='idle'; st.pick=null; refresh(); return; }
   if (st.mode==='target'){ st.mode='action'; openActionMenu(); return; }
   if (st.mode==='unload'){ st.mode='action'; st.unload=null; openActionMenu(); return; }
-  if (st.mode==='action' && st.pending){ st.sel.x=st.pending.x; st.sel.y=st.pending.y; st.pending=null; }
+  if (st.mode==='action' && st.sel && st.sel.atkN){ finishUnit(st.sel); return; } // après une 1re attaque (Feu à volonté) : on termine
+  if (st.mode==='action' && st.pending){ st.sel.x=st.pending.x; st.sel.y=st.pending.y; st.sel.mvUsed=st.pending.mv; st.pending=null; }
   st.sel=null; st.mode='idle'; st.R=null; hideMenu(); refresh();
 }
 function finishUnit(u){
   hideMenu();
-  if (u.rejoue && !u.extra && G.units.includes(u)){ u.extra=true; u.rejoue=false; u.done=false; logMsg(`${U(u).n} rejoue (Rouleau compresseur) !`,'O'); }
+  if (u.rejoue && !u.extra && G.units.includes(u)){ u.extra=true; u.rejoue=false; u.done=false; u.mvUsed=0; u.atkN=0; logMsg(`${U(u).n} rejoue (Rouleau compresseur) !`,'O'); }
   else u.done=true;
   st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); checkWin();
 }
 function openActionMenu(){
   const u=st.sel, items=[];
-  const moved = st.pending && (st.pending.x!==u.x || st.pending.y!==u.y);
+  const moved = (u.mvUsed||0)>0;
   const canFire = !(isIndirect(u) && moved);
   if (canFire && targetsFrom(u,u.x,u.y).length) items.push(['Attaquer',()=>{ st.mode='target'; hideMenu(); refresh(); },'red']);
   if (canCapture(u,u.x,u.y)) items.push(['Capturer',()=>{ sfx('capture'); capture(u); terrainDirty=true; finishUnit(u); },'gold']);
@@ -159,33 +163,43 @@ cv.addEventListener('click', async e=>{
   if (st.mode==='move'){
     const r=st.R[x+','+y];
     if (r && r.end){
-      const sel=st.sel; st.pending={x:sel.x,y:sel.y}; st.busy=true; await animMove(sel, pathTo(st.R,x,y)); st.busy=false;
-      if (r.load){ const t=unitAt(x,y)===sel?G.units.find(o=>o!==sel&&o.x===x&&o.y===y):unitAt(x,y);
-        const tr=G.units.find(o=>o!==sel&&o.x===x&&o.y===y); if (tr){ G.units=G.units.filter(o=>o!==sel); tr.cargo.push(sel); logMsg(`${U(sel).n} embarque.`,'O'); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); return; } }
+      const sel=st.sel; st.pending={x:sel.x,y:sel.y,mv:sel.mvUsed||0}; sel.mvUsed=(sel.mvUsed||0)+r.c; st.busy=true; await animMove(sel, pathTo(st.R,x,y)); st.busy=false;
+      if (r.load){
+        const tr=G.units.find(o=>o!==sel&&o.x===x&&o.y===y); if (tr){ G.units=G.units.filter(o=>o!==sel); sel.boardedNow=true; sel.done=true; tr.cargo.push(sel); logMsg(`${U(sel).n} embarque.`,'O'); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); return; } }
       openActionMenu(); refresh(); return; }
     if (u && u.side==='O' && !u.done && u!==st.sel){ st.sel=u; st.R=reach(u); refresh(); return; }
     cancel(); return; }
+  if (st.mode==='action'){
+    // l'unité s'est déplacée sans agir : elle garde son déplacement restant et pourra être rejouée
+    if (st.sel && !st.sel.atkN && st.pending){ const a=st.sel; hideMenu(); st.pending=null; st.sel=null; st.mode='idle'; st.R=null;
+      if (u && u.side==='O' && !u.done){ sfx('select'); st.sel=u; st.R=reach(u); st.mode='move'; }
+      refresh(); }
+    return; }
   if (st.mode==='target'){
     if (u && u.side!=='O' && targetsFrom(st.sel,st.sel.x,st.sel.y).includes(u)){
-      const a=st.sel; st.busy=true; hideMenu(); const res=attack(a,u); await combatAnim(res,'O'); barkAfterAttack(res); st.busy=false; terrainDirty=true;
-      if (G.units.includes(a)) finishUnit(a); else { st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); } }
+      const a=st.sel; st.busy=true; hideMenu(); const res=attack(a,u); a.atkN=(a.atkN||0)+1; await combatAnim(res,'O'); barkAfterAttack(res); st.busy=false; terrainDirty=true;
+      if (!G.units.includes(a)){ st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); return; }
+      if (a.atk2 && a.atkN<2 && !G.over && targetsFrom(a,a.x,a.y).length){ // Feu à volonté : deuxième attaque
+        st.pending=null; st.sel=a; st.R=null; st.mode='action';
+        showMenu([['Attaquer encore',()=>{ st.mode='target'; hideMenu(); refresh(); },'red'],['Terminer',()=>finishUnit(a)]]); refresh(); return; }
+      finishUnit(a); }
     return; }
   if (st.mode==='unload'){
     const t=st.unload.t; const spots=unloadSpots(t,t.cargo[0]);
-    if (spots.some(([a,b])=>a===x&&b===y)){ const c=t.cargo.shift(); c.x=x; c.y=y; c.done=true; G.units.push(c); logMsg(`${U(c).n} débarque.`,'O');
+    if (spots.some(([a,b])=>a===x&&b===y)){ const c=t.cargo.shift(); c.x=x; c.y=y; c.done=!!c.boardedNow; c.mvUsed=0; G.units.push(c); logMsg(`${U(c).n} débarque.`,'O');
       if (t.cargo.length && unloadSpots(t,t.cargo[0]).length) return; st.unload=null; finishUnit(t); }
     return; }
 });
 // ---------- production ----------
 function openProd(x,y){
-  const p=$('prod'); p.innerHTML=''; $('prodt').textContent=TINFO[G.map[y][x]].n+' — fonds : '+fmt(G.funds.O)+' ¤';
+  const p=$('prod'); p.innerHTML=''; $('prodh').textContent=TINFO[G.map[y][x]].n; $('prodt').textContent=money(G.funds.O);
   const list=buildList('O',x,y);
   if (!list.length) p.innerHTML='<p class="m">Rien à produire ici à ce palier.</p>';
   for (const o of list){ const d=o.def;
     const row=document.createElement('div'); row.className='row'+(o.ok?'':' no');
     const c=document.createElement('canvas'); c.width=16; c.height=16; c.getContext('2d').drawImage(spr(SPRITE_OF.O[d.fam],'O',false,d.pal),0,0);
     const lab=document.createElement('div'); lab.style.flex='1'; lab.innerHTML=`<b>${d.n}</b><div class="small">${FAMN[d.fam]} · dépl. ${d.mv} · ${d.rng[1]?'portée '+(d.rng[0]===d.rng[1]?d.rng[0]:d.rng.join('–')):'transport/soutien'}${o.why?' · '+o.why:''}</div>`;
-    const pr=document.createElement('b'); pr.textContent=fmt(o.cost)+' ¤'; pr.style.color='var(--gold)';
+    const pr=document.createElement('b'); pr.textContent=money(o.cost); pr.style.color='var(--gold)';
     row.append(c,lab,pr); if (o.ok) row.onclick=()=>{ sfx('prod'); produce('O',d,x,y); hide('mprod'); refresh(); };
     p.appendChild(row); }
   show('mprod');
@@ -193,9 +207,9 @@ function openProd(x,y){
 // ---------- pouvoirs du joueur ----------
 function powerClick(lvl){
   if (!canPower('O',lvl) || st.busy) return;
-  const g=G.gen.O, P=GEN[g][lvl].pick;
+  const g=G.gen.O, P=powDef(g,lvl,'O').pick;
   if (P){ st.mode='pick'; st.sel=null; hideMenu();
-    st.pick={lvl,P,chosen:[],msg: P.zone?`Choisis le centre de la zone (rayon ${P.zone}).` : P.own?`Choisis ${P.n} de tes unités (${GEN[g][lvl].n}).` : `Choisis ${P.n} unité${P.n>1?'s':''} ennemie${P.n>1?'s':''} visible${P.n>1?'s':''}.`};
+    st.pick={lvl,P,chosen:[],msg: P.zone?`Choisis le centre de la zone (rayon ${P.zone}).` : P.own?`Choisis ${P.n} de tes ${P.machine?'machines':'unités'} (${powDef(g,lvl,'O').n}).` : `Choisis ${P.n} unité${P.n>1?'s':''} ennemie${P.n>1?'s':''} visible${P.n>1?'s':''}.`};
     refresh(); return; }
   firePower('O',lvl,null);
 }
@@ -203,9 +217,9 @@ function pickClick(x,y,u){
   const P=st.pick.P, V=visibleSet('O');
   if (P.zone){ firePower('O',st.pick.lvl,[[x,y]]); return; }
   if (!u) return;
-  if (P.own && u.side!=='O') return; if (P.enemy && (u.side==='O'||!V.has(x+','+y))) return;
+  if (P.own && u.side!=='O') return; if (P.machine && !isMachine(u)) return; if (P.enemy && (u.side==='O'||!V.has(x+','+y))) return;
   if (st.pick.chosen.includes(u.id)) st.pick.chosen=st.pick.chosen.filter(i=>i!==u.id); else st.pick.chosen.push(u.id);
-  const avail = G.units.filter(o=>P.own?o.side==='O':(o.side!=='O'&&V.has(o.x+','+o.y))).length;
+  const avail = G.units.filter(o=>P.own?(o.side==='O'&&(!P.machine||isMachine(o))):(o.side!=='O'&&V.has(o.x+','+o.y))).length;
   if (st.pick.chosen.length>=Math.min(P.n,avail)) firePower('O',st.pick.lvl,st.pick.chosen.slice());
 }
 async function firePower(side,lvl,picks){
@@ -224,17 +238,17 @@ function animMove(u, path){
     requestAnimationFrame(tick); });
 }
 let skipFx=null;
-function waitSkippable(ms){ return new Promise(res=>{ const t=setTimeout(done, OPT.speed==='rapide'?ms*.6:ms); function done(){ clearTimeout(t); skipFx=null; res(); } skipFx=done; }); }
+function waitSkippable(ms,fixed){ return new Promise(res=>{ const t=setTimeout(done, OPT.speed==='rapide'&&!fixed?ms*.6:ms); function done(){ clearTimeout(t); skipFx=null; res(); } skipFx=done; }); }
 document.addEventListener('keydown', e=>{ if ((e.key===' '||e.key==='Enter') && skipFx) skipFx(); });
 async function powerAnim(side,lvl){
   if (side==='O') stat('pouvoirs');
   sfx('pouvoir');
-  const g=G.gen[side], P=GEN[g][lvl]; const box=$('powerfx');
+  const g=G.gen[side], P=powDef(g,lvl,side); const box=$('powerfx');
   box.className='fx on '+(side==='O'?'ost':'ald')+(lvl==='g'?' grand':' petit');
   box.querySelector('img').src=portrait(g, lvl==='g'?'determination':'joie');
-  box.querySelector('.pn').textContent=P.n; box.querySelector('.pq').textContent='« '+P.q+' »';
+  box.querySelector('.pn').textContent=P.n; box.querySelector('.pq').textContent='« '+P.q+' »'; box.querySelector('.pd').textContent=P.d;
   box.querySelector('.pl').textContent=(lvl==='g'?'GRAND POUVOIR':'PETIT POUVOIR')+' · '+GEN[g].n;
-  await waitSkippable(lvl==='g'?2000:1300); box.className='fx';
+  await waitSkippable(4000,true); box.className='fx';
 }
 const cfx=$('combatfx'), cctx=$('ccv').getContext('2d');
 function famBg(u){ const t=G.map[u.y][u.x]; return t==='mer'||t==='riviere'?'#2c5ec0':t==='foret'?'#3c8c48':t==='montagne'?'#9a8a70':['qg','ville','caserne','usine','base','port'].includes(t)?'#a89a80':pal().g[1]; }
@@ -297,8 +311,8 @@ function afterTurnStart(){
   sfx('tour'); { const g=barkGen(G.turn); playMusic(G.obj&&(G.obj.hold||G.obj.escort)&&G.turn==='O'?'tension':(g&&TRACKS[g]?g:G.turn==='O'?'ostral':'aldaria')); }
   if (typeof CAMP!=='undefined' && CAMP && C.cur==='M11B' && G.turn==='O' && G.day===3 && !G.evtM11B){ G.evtM11B=true; st.busy=true; playScene('M11B','pendant').then(()=>{ st.busy=false; refresh(); }); } banner(G.turn==='O'?`Jour ${G.day} — Hégémonie d'Ostral`:"Royaumes d'Aldaria", G.turn); terrainDirty=true; refresh(); if (G.turn==='A') setTimeout(aiTurn, 700); }
 function banner(txt,side){ const b=$('banner'); b.textContent=txt; b.className=side==='O'?'ost on':'ald on'; clearTimeout(b._t); b._t=setTimeout(()=>b.className=b.className.replace(' on',''),1300); }
-function onGameEnd(){ refresh(); if (!CAMP && G.winner==='O') stat('escarmouches'); sfx(G.winner==='O'?'victoire':'defaite'); playMusic('menu'); if (CAMP) return campaignGameEnd(); setTimeout(()=>{ $('endt').textContent=G.winner==='O'?'Victoire !':'Défaite…'; $('endt').className=G.winner==='O'?'ost':'ald';
-  $('endp').textContent=(G.why==='qg'?(G.winner==='O'?'Le QG ennemi est capturé.':'Aldaria a pris ton QG.'):(G.winner==='O'?"L'armée ennemie est anéantie.":'Ton armée a été détruite.'))+` (jour ${G.day})`; { const L=VICDEF[G.gen.O==='corwinO'?'corwin':G.gen.O]; if (L) $('endp').textContent += ' — « '+L[G.winner==='O'?0:1][1]+' »'; }
+function onGameEnd(){ refresh(); if (!CAMP && G.winner==='O') stat('escarmouches'); sfx(G.winner==='O'?'victoire':'defaite'); playMusic('menu'); if (CAMP) return campaignGameEnd(); setTimeout(async()=>{ await showResult(G.winner==='O', G.why==='abandon'?'Partie abandonnée':'Escarmouche'); $('endt').textContent=G.winner==='O'?'Victoire !':'Défaite…'; $('endt').className=G.winner==='O'?'ost':'ald';
+  $('endp').textContent=(G.why==='abandon'?'Tu as quitté la partie.':G.why==='qg'?(G.winner==='O'?'Le QG ennemi est capturé.':'Aldaria a pris ton QG.'):(G.winner==='O'?"L'armée ennemie est anéantie.":'Ton armée a été détruite.'))+` (jour ${G.day})`; { const L=VICDEF[G.gen.O==='corwinO'?'corwin':G.gen.O]; if (L) $('endp').textContent += ' — « '+L[G.winner==='O'?0:1][1]+' »'; }
   $('endimg').src=portrait(G.gen[G.winner], G.winner==='O'?'joie':'joie'); show('mend'); }, 700); }
 // ---------- boutons ----------
 $('bend').onclick=()=>{ if (st.busy||G.turn!=='O') return; st.sel=null; st.mode='idle'; hideMenu(); endTurn(); afterTurnStart(); };
@@ -311,8 +325,13 @@ $('bskip').onclick=$('bskip2').onclick=()=>{ if (skipFx) skipFx(); };
 $('brestart').onclick=()=>{ hide('mend'); openTitle(); };
 $('bquit').onclick=()=>{ if (st.busy) return; G.over=true; if (CAMP){ CAMP=false; C.cur=null; saveC(); openHQ(); } else openTitle(); };
 // encadrés du bas : Ostral à droite par défaut, sinon du côté de son QG
+// Ostral à droite sauf si son QG est nettement à gauche de celui d'Aldaria
+let ORIGHT=true;
+const oRightOf=(ho,ha)=>!(ho&&ha&&Math.abs(ho[0]-ha[0])>=Math.abs(ho[1]-ha[1])&&ho[0]<ha[0]);
+function oRightForMap(key){ const m=MAPS[key]; if (!m) return true; let ho=null, ha=null;
+  m.grid.forEach((r,y)=>[...r].forEach((c,x)=>{ if (c==='H'){ const o=m.own[x+','+y]; if (o==='O') ho=[x,y]; else if (o==='A') ha=[x,y]; } })); return oRightOf(ho,ha); }
 function sidePanels(){
-  const ho=hqOf('O'), ha=hqOf('A'); const oRight = !(ho&&ha&&Math.abs(ho[0]-ha[0])>=Math.abs(ho[1]-ha[1])&&ho[0]<ha[0]);
+  const ho=hqOf('O'), ha=hqOf('A'); const oRight = oRightOf(ho,ha); ORIGHT=oRight;
   $('pO').style.order=oRight?3:1; $('pA').style.order=oRight?1:3; $('mid').style.order=2;
   $('pO').classList.toggle('r',oRight); $('pA').classList.toggle('r',!oRight);
   const f=$('fullsay'); f.style.left=oRight?'auto':'12px'; f.style.right=oRight?'12px':'auto';

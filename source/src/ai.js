@@ -10,7 +10,7 @@ function distMapFor(def, targets){
   return D;
 }
 function aiPlan(u){
-  const side=u.side, R=reach(u), V=visibleSet(side);
+  const side=u.side, R=reach(u), V=visibleSet(side); const aggr = side==='A' && G.obj && G.obj.aggr; // mission où Aldaria fonce
   const enemies=G.units.filter(o=>o.side!==side && V.has(o.x+','+o.y));
   let best={score:-1e9,dest:[u.x,u.y],act:'wait'};
   const consider=(score,dest,act,tgt)=>{ if (score>best.score) best={score,dest,act,tgt}; };
@@ -26,11 +26,11 @@ function aiPlan(u){
       for (const e of targetsFrom(u,x,y)){ const f=forecast(u,e,x,y); const avg=(f.lo+f.hi)/2, cavg=(f.clo+f.chi)/2;
         let s=U(e).cost*Math.min(avg,e.hp)/100 - U(u).cost*cavg/100*.8; if (avg>=e.hp) s+=U(e).cost*.6;
         if (G.capt[e.x+','+e.y]) s+=3000; if (myHq&&dist(e.x,e.y,myHq[0],myHq[1])<=3) s+=2500;
-        consider(s+terr+200,[x,y],'attack',e); } }
+        consider(s+terr+200+(aggr?600:0),[x,y],'attack',e); } }
     if (canCapture(u,x,y)){ let s=1800+(G.map[y][x]==='qg'?20000:0)+(['usine','caserne','base','port'].includes(G.map[y][x])?600:0);
       const c=G.capt[x+','+y]; if (c&&c.id===u.id) s+=2500; consider(s+terr,[x,y],'capture'); }
     let dv=D[x+','+y]; if (dv==null) dv=60;
-    let s=-dv*60+terr; if (threat) s-=dist(x,y,myHq[0],myHq[1])*40;
+    let s=-dv*(aggr?90:60)+terr; if (threat && !aggr) s-=dist(x,y,myHq[0],myHq[1])*40;
     for (const e of enemies) if (isIndirect(e)){ const d=dist(x,y,e.x,e.y); if (d>=U(e).rng[0]&&d<=U(e).rng[1]+U(e).mv) s-=40; }
     if (isIndirect(u)){ const near=Math.min(...enemies.map(e=>dist(x,y,e.x,e.y)),99); if (near<U(u).rng[0]) s-=300; if (near<=U(u).rng[1]+1) s+=150; }
     if (U(u).rng[1]===0) s=-dv*40+terr; // soutien : suivre l'armée
@@ -58,10 +58,10 @@ function aiPowerChoice(side){
   return null;
 }
 function aiPicks(side, lvl){
-  const g=genOf(side), P=GEN[g][lvl].pick; if (!P) return null;
+  const g=genOf(side), P=powDef(G.gen[side],lvl,side).pick; if (!P) return null;
   const V=visibleSet(side); const mine=G.units.filter(u=>u.side===side); const en=G.units.filter(u=>u.side!==side&&V.has(u.x+','+u.y));
   if (P.zone){ const pool=P.enemy||g==='odran'?mine:mine; const c=pool.reduce((a,u)=>[a[0]+u.x,a[1]+u.y],[0,0]); return [[Math.round(c[0]/Math.max(1,pool.length)),Math.round(c[1]/Math.max(1,pool.length))]]; }
-  if (P.own){ const arr=[...mine].sort((a,b)=>(U(b).cost*(g==='tobias'?(100-b.hp):1))-(U(a).cost*(g==='tobias'?(100-a.hp):1))); return arr.slice(0,P.n).map(u=>u.id); }
+  if (P.own){ const arr=[...mine].filter(u=>!P.machine||isMachine(u)).sort((a,b)=>(U(b).cost*(g==='tobias'?(100-b.hp):1))-(U(a).cost*(g==='tobias'?(100-a.hp):1))); return arr.slice(0,P.n).map(u=>u.id); }
   if (P.enemy){ const arr=[...en].sort((a,b)=>U(b).cost-U(a).cost); return arr.slice(0,P.n).map(u=>u.id); }
   return null;
 }

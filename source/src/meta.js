@@ -17,7 +17,8 @@ function playLines(L){
     const show=()=>{ const l=L[i]; const im=pimg(l.w,l.e);
       box.querySelector('img').src=im; box.querySelector('img').style.visibility=im?'visible':'hidden';
       const sh=box.querySelector('img'); sh.classList.remove('shake'); if (['colere','surprise'].includes(l.e)){ void sh.offsetWidth; sh.classList.add('shake'); }
-      box.querySelector('.who').textContent=NOMS[l.w]||l.w; box.querySelector('.who').className='who '+(AGENS.includes(l.w)||l.w==='ilmara'?'ald':l.w==='emissaire'?'':'ost');
+      const sd=speakerSide(l.w); const right = sd ? ((sd==='O')===ORIGHT) : false; box.classList.toggle('r', right); box.classList.toggle('n', !sd); box.classList.toggle('ald', sd==='A');
+      box.querySelector('.who').textContent=NOMS[l.w]||l.w; box.querySelector('.who').className='who '+(sd==='A'?'ald':sd==='O'?'ost':'');
       box.querySelector('.txt').textContent = l.raw ? l.t : '« '+l.t+' »';
       $('sceneBg').classList.toggle('on', l.w==='malvek'); if (l.w==='malvek'){ playMusic('malvek'); sfx('parasite'); } else sfx('clic'); };
     const next=e=>{ if (e) e.stopPropagation(); i++; if (i>=L.length){ box.classList.remove('on'); $('sceneBg').classList.remove('on'); box.onclick=null; document.removeEventListener('keydown',kd); res(); } else show(); };
@@ -26,6 +27,16 @@ function playLines(L){
   });
 }
 const say = (w,t,e='neutre') => ({w,e,t});
+// camp de celui qui parle : Ostral à droite, Aldaria à gauche (camp actuel, trahisons et alliances comprises)
+function speakerSide(w){
+  const st = (typeof C!=='undefined' && C && C.st) ? C.st[w] : null;
+  if (st==='traitre') return 'A';
+  if (w==='corwin' && st==='allie') return 'O';
+  if (typeof G!=='undefined' && G && G.gen && !G.over){ for (const s of ['O','A']){ const g=G.gen[s]; if (g && (g===w || (TRAITRE[g]||'')===w || (g==='corwinO'&&w==='corwin') || (g==='pipT'&&w==='pip'))) return s; } }
+  if (AGENS.includes(w) || w==='ilmara') return 'A';
+  if (!w || w==='emissaire' || w==='narrateur') return null;
+  return 'O';
+}
 function vdLine(g, win){ const k=g==='corwinO'?'corwin':g; const L=VICDEF[k]; if (!L) return []; const [e,t]=L[win?0:1]; return [{w:k==='pipE'?'pip':k, e, t}]; }
 // répliques conditionnelles du doc
 function condLine(l){
@@ -63,7 +74,7 @@ const AFTER = {
    ['Le piller',()=>{ brut(3); resp('brune',-1); C.f.bonusFonds=1000; }]],'veyne'); },
  M2B: async()=>{ await choose('La farine réquisitionnée','Les moulins sont pleins. Les villageois n\'ont plus rien.',[
    ['Rendre une part aux villageois',()=>{ brut(-3); resp('brune',1); }],
-   ['Tout garder (+1 500 ¤)',()=>{ brut(3); C.f.bonusFonds=1500; }]],'varenko'); },
+   ['Tout garder (+1 500 Noyaux)',()=>{ brut(3); C.f.bonusFonds=1500; }]],'varenko'); },
  M3A: async()=>{ await choose('Mercenaires de Corwin prisonniers','Une compagnie de Corwin s\'est rendue.',[
    ['Les relâcher',()=>{ brut(-3); C.f.mercsRelaches=true; }],
    ['Les enrôler (2 infanteries en M4)',()=>{ brut(3); C.f.enroles=true; }]],'pip'); },
@@ -75,7 +86,7 @@ const AFTER = {
    ['Raser l\'abbaye',()=>{ brut(3); loy('kessler',up(1)); resp('odran',-3); C.f.abbayeRasee=true; }]],'serena'); },
  M4B: async()=>{ await choose('Le convoi','Le convoi contenait les vivres d\'un village affamé.',[
    ['Les livrer au village',()=>{ brut(-3); loy('serena',up(1)); }],
-   ['Les garder (+2 000 ¤)',()=>{ brut(3); loy('varenko',up(1)); C.f.bonusFonds=2000; }]],'varenko'); },
+   ['Les garder (+2 000 Noyaux)',()=>{ brut(3); loy('varenko',up(1)); C.f.bonusFonds=2000; }]],'varenko'); },
  M5A: async()=>{ await choose('Le Pont de Hautbrune','Le pont est à nous. Aldaria va vouloir le reprendre.',[
    ['Garder le pont',()=>{ C.f.pont='garde'; }],
    ['Le faire sauter',()=>{ C.f.pont='saute'; }]],'kessler'); },
@@ -108,7 +119,7 @@ const AFTER = {
    ['La prendre en otage',()=>{ brut(3); resp('gaspard',-3); }]],'kessler'); },
  M12A: async()=>{ await choose('Les mineurs','Des mineurs d\'Aldaria sont restés dans les galeries.',[
    ['Les laisser partir',()=>{ brut(-3); }],
-   ['Les faire travailler (+1 000 ¤ par mission, arc 2)',()=>{ brut(3); C.f.mineurs=true; }]],'serena'); },
+   ['Les faire travailler (+1 000 Noyaux par mission, arc 2)',()=>{ brut(3); C.f.mineurs=true; }]],'serena'); },
  M12B: async()=>{ if (!C.f.corwinOffre || C.f.corwinOffre==='refus'){ C.f.corwinRage=true; await news(['Corwin s\'est échappé. Il reviendra plus dangereux.']); } },
  M13: async()=>{ await playScene('EMISSAIRE');
    await choose("L'émissaire d'Ilmara",'La Reine-Mère propose une trêve.',[
@@ -125,10 +136,10 @@ const AFTER = {
    const L=[say('varenko','Repli général.','colere')];
    if (present('veyne') && cap!=='veyne'){ L.push(say('veyne','Partez. Je couvre la retraite.','determination'));
      if (!C.f.reserveVeyne){ C.st.veyne='mort'; L.push(narr('Veyne ne revient pas de Hautbrune.')); } else L.push(narr('Grâce à la réserve, Veyne rejoint les lignes.')); }
-   if (cap){ L.push(say(cap,'Attendez-moi ! Attendez !','peur')); L.push(narr(`${NOMS[cap]} est capturé${cap==='serena'||cap==='varenko'?'e':''}.`)); C.st[cap]='captif'; C.captive=cap; C.captiveSince=0; }
+   if (cap){ L.push(say(cap,'Attendez-moi ! Attendez !','peur')); L.push(narr(`${NOMS[cap]} est capturé${cap==='serena'||cap==='varenko'?'e':''}.`)); if (C.captive && C.captive!==cap && C.st[C.captive]==='captif'){ const o=C.captive; C.st[o]='abandonne'; L.push(narr(o==='pip'?'Une lettre arrive d\'Aldaria : Pip est mort en captivité.':`Personne n'est venu chercher ${NOMS[o]}. On ne le reverra plus.`)); } C.st[cap]='captif'; C.captive=cap; C.captiveSince=0; }
    await playLines(L); },
  M19A: async()=>{ await choose('Réfugiés dans les ruines','Des réfugiés d\'Aldaria se cachent dans les ruines de Ferrand.',[
-   ['Les nourrir (−1 500 ¤)',()=>{ brut(-3); C.f.bonusFonds=-1500; resp('brune',1); }],
+   ['Les nourrir (−1 500 Noyaux)',()=>{ brut(-3); C.f.bonusFonds=-1500; resp('brune',1); }],
    ['Les chasser',()=>{ brut(3); }]],'kessler'); },
  M20: async()=>{ const g=C.captive; if (!g) return; C.captive=null; const l=C.loy[g];
    if (l>=40){ C.st[g]='ok'; loy(g,10); C.f.infoDefenses=true; await playLines([say(g,'Je suis revenu. Et j\'ai vu leurs défenses.','joie')]); }
@@ -224,8 +235,8 @@ async function startMission(id){
   archiveAdd('cartes', mapFor(id));
   const mm=MIS[id]; $('brA').textContent=ARC_NOM[mm[1]].toUpperCase(); $('brT').textContent=mm[0];
   $('brS').textContent=`${GEN[oGenFor(id)].n} contre ${NOMS[aGenFor(id)]} · ${SEASONN[mm[5]]}${mm[6]?' · Brouillard':''}`;
-  drawMini($('brC'), mapFor(id), mm[5]); show('mbrief');
-  await playScene(id,'avant'); hide('mbrief');
+  drawMini($('brC'), mapFor(id), mm[5]); show('mbrief'); ORIGHT=oRightForMap(mapFor(id));
+  await playScene(id,'avant'); await libIntro(id); hide('mbrief');
   const cfg=missionCfg(id);
   newGame(cfg);
   if (id==='M13' && C.f.terreBrulee){ let n=C.f.terreBrulee; for (let y=0;y<G.H&&n>0;y++) for (let x=0;x<G.W/2&&n>0;x++) if (G.map[y][x]==='ville'){ G.map[y][x]='ruines'; G.own[y][x]=null; n--; } }
@@ -239,8 +250,10 @@ function campaignGameEnd(){
   setTimeout(async()=>{
     stat(won?'missions':'defaites');
     if (won){ const why=G.why==='escorte'?'Les réfugiés sont à l\'abri !':G.why==='machine'?'La machine est détruite !':G.why==='convoi'?'Le convoi est arrêté !':G.why==='hold'?'Mission tenue !':G.why==='prison'?'La prison est prise !':'Victoire !';
-      await playLines([narr(`${why} — ${MIS[id][0]}`), ...vdLine(G.gen.O,true)]); CAMP=false; missionWon(id); }
-    else { await playLines(vdLine(G.gen.O,false)); if (C.loy.corwin!=null && oGenFor(id)==='corwinO') loy('corwin',-10); saveC();
+      await playLines([narr(`${why} — ${MIS[id][0]}`), ...vdLine(G.gen.O,true)]); await showResult(true, MIS[id][0]); CAMP=false; missionWon(id); }
+    else { await playLines(vdLine(G.gen.O,false)); await showResult(false, G.why==='abandon'?'Mission abandonnée — '+MIS[id][0]:MIS[id][0]);
+      if (C.loy.corwin!=null && oGenFor(id)==='corwinO') loy('corwin',-10); saveC();
+      if (await libDefeat(id)){ CAMP=false; C.cur=null; C.mid=null; saveC(); await choose('Défaite', MIS[id][0]+' — la libération a échoué.',[["Retour à l'état-major",()=>{ openHQ(); }]]); return; }
       await choose('Défaite', MIS[id][0]+' — la mission est perdue.',[['Recommencer la mission',()=>startMission(id)],["Retour à l'état-major",()=>{ CAMP=false; C.cur=null; openHQ(); }]]); }
   },600);
 }
@@ -250,16 +263,16 @@ function onCapture(u,k,c){
   const [x,y]=k.split(',').map(Number); if (G.map[y][x]!=='qg' || G.own[y][x]!=='A' || c.left!==10) return;
   C.f.corwinOffre='vu'; st.busy=true;
   const p8=C.f.mercsRelaches?6000:8000, p10=C.f.mercsRelaches?7500:10000;
-  playScene('CORWIN').then(()=>choose("L'offre de Corwin",`Fonds de la mission : ${fmt(G.funds.O)} ¤.`,[
-    ['Payer '+fmt(p8)+' ¤ : il quitte la guerre',()=>{ G.funds.O-=p8; C.st.corwin='parti'; C.f.corwinOffre='paye'; gainRev('R11'); st.busy=false; endGame('O','accord'); }, G.funds.O<p8?'Pas assez de fonds':null],
-    ['Payer '+fmt(p10)+' ¤ : il rejoint Ostral',()=>{ G.funds.O-=p10; C.st.corwin='allie'; C.loy.corwin=50; resp('*',-2); C.f.corwinOffre='allie'; gainRev('R11'); st.busy=false; endGame('O','accord'); }, G.funds.O<p10?'Pas assez de fonds':null],
+  playScene('CORWIN').then(()=>choose("L'offre de Corwin",`Fonds de la mission : ${money(G.funds.O)}.`,[
+    ['Payer '+money(p8)+' : il quitte la guerre',()=>{ G.funds.O-=p8; C.st.corwin='parti'; C.f.corwinOffre='paye'; gainRev('R11'); st.busy=false; endGame('O','accord'); }, G.funds.O<p8?'Pas assez de fonds':null],
+    ['Payer '+money(p10)+' : il rejoint Ostral',()=>{ G.funds.O-=p10; C.st.corwin='allie'; C.loy.corwin=50; resp('*',-2); C.f.corwinOffre='allie'; gainRev('R11'); st.busy=false; endGame('O','accord'); }, G.funds.O<p10?'Pas assez de fonds':null],
     ['Refuser',()=>{ C.f.corwinOffre='refus'; G.mods.atkA=1.2; st.busy=false; refresh(); }]],'corwin'));
 }
 
 // ---------- écrans ----------
 function openTitle(){ playMusic('menu'); CAMP=false; hide('msetup'); hide('mhq'); hide('mroute'); hide('mend');
   $('tCont').style.display = loadC() && !C.finished ? '' : 'none'; show('mtitle'); }
-function openHQ(){ playMusic('menu');
+function openHQ(){ playMusic('menu'); ORIGHT=true;
   hide('mtitle'); hide('mroute'); hide('mend');
   const s=stepAt(C.step); const arc = C.step<9?1:C.step<20?2:3;
   $('hqArc').textContent = s==='#FIN' ? ARC_NOM[4] : ARC_NOM[arc];
@@ -317,7 +330,7 @@ async function showEnding(){
   const e=C.ending||computeEnding(); C.ending=e;
   hide('mhq'); $('brA').textContent='ÉPILOGUE'; $('brT').textContent=FIN_NOM[e.F]; $('brS').textContent=e.v; $('brC').width=0; show('mbrief');
   const EL=epilogueLines(); await playLines(EL); hide('mbrief'); stat('campagnes');
-  { const a=archives(); a.epis=a.epis||{}; a.epis[e.F+'|'+e.v]=EL.map(l=>(l.w?(NOMS[l.w]||l.w)+' — ':'')+l.t); try{ localStorage.setItem('wt_archives',JSON.stringify(a)); }catch(_){} } archiveAdd('fins', e.F+'|'+e.v); C.revs.forEach(r=>archiveAdd('revs',r));
+  { const a=archivesReal(); a.epis=a.epis||{}; a.epis[e.F+'|'+e.v]=EL.map(l=>(l.w?(NOMS[l.w]||l.w)+' — ':'')+l.t); try{ localStorage.setItem('wt_archives',JSON.stringify(a)); }catch(_){} } archiveAdd('fins', e.F+'|'+e.v); C.revs.forEach(r=>archiveAdd('revs',r));
   $('enT').textContent=FIN_NOM[e.F]; $('enV').textContent=e.v;
   $('enX').textContent=`Révélations trouvées : ${C.revs.length} sur 25.`;
   hide('mhq'); show('mending'); saveC();
@@ -334,8 +347,9 @@ $('rtBack').onclick=()=>{ hide('mroute'); openHQ(); };
 $('enOk').onclick=()=>{ hide('mending'); openTitle(); };
 
 // ---------- archives (persistantes entre les parties) ----------
-function archives(){ try{ return JSON.parse(localStorage.getItem('wt_archives')||'{}'); }catch(e){ return {}; } }
-function archiveAdd(k,v){ const a=archives(); a[k]=a[k]||[]; if (!a[k].includes(v)) a[k].push(v); try{ localStorage.setItem('wt_archives',JSON.stringify(a)); }catch(e){} }
+function archivesReal(){ try{ return JSON.parse(localStorage.getItem('wt_archives')||'{}'); }catch(e){ return {}; } }
+function archives(){ return archivesReal(); }
+function archiveAdd(k,v){ const a=archivesReal(); a[k]=a[k]||[]; if (!a[k].includes(v)) a[k].push(v); try{ localStorage.setItem('wt_archives',JSON.stringify(a)); }catch(e){} }
 
 // ---------- carte de campagne dessinée : le chemin parcouru ----------
 function drawRoadMap(){

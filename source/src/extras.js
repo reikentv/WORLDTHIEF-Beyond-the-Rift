@@ -1,8 +1,8 @@
 "use strict";
 // ======================= LOT 7 : escarmouche, archives, tactile, options =======================
 const TEST_BUILD = /test/.test(VERSION);
-function stat(k,n=1){ const a=archives(); a.stats=a.stats||{}; a.stats[k]=(a.stats[k]||0)+n; try{ localStorage.setItem('wt_archives',JSON.stringify(a)); }catch(e){} }
-const skirmishOpen = () => TEST_BUILD || (archives().fins||[]).length>0;
+function stat(k,n=1){ const a=archivesReal(); a.stats=a.stats||{}; a.stats[k]=(a.stats[k]||0)+n; try{ localStorage.setItem('wt_archives',JSON.stringify(a)); }catch(e){} }
+const skirmishOpen = () => TEST_BUILD || OPT.admin || (archives().fins||[]).length>0;
 
 // ---------- écran titre ----------
 const _openTitle = openTitle;
@@ -11,7 +11,6 @@ openTitle = function(){ _openTitle();
   $('tLock').textContent = skirmishOpen() ? (TEST_BUILD?'Build de test : escarmouche débloquée d\'office.':'') : "L'escarmouche se débloque en terminant la campagne.";
 };
 $('tSkirm').onclick=()=>{ if (!skirmishOpen()) return; hide('mtitle'); CAMP=false; openSetup(); };
-$('tOpt').onclick=()=>$('bopt').onclick();
 $('tArch').onclick=()=>{ openArchives('revs'); };
 $('arClose').onclick=()=>hide('march');
 $('ofull').onclick=()=>{ try{ if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }catch(e){} };
@@ -20,11 +19,11 @@ $('ofull').onclick=()=>{ try{ if (document.fullscreenElement) document.exitFulls
 const _openSetup = openSetup;
 openSetup = function(){ _openSetup();
   const played = archives().cartes||[];
-  const maps = Object.keys(MAPS).filter(k=>TEST_BUILD||played.includes(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const maps = Object.keys(MAPS).filter(k=>TEST_BUILD||OPT.admin||played.includes(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   $('smap').innerHTML = maps.map(k=>`<option value="${k}">${k} — ${MAPS[k].name}</option>`).join('');
   $('sgo').innerHTML = ['varenko','kessler','serena','veyne','pip','pipE','corwinO'].map(k=>`<option value="${k}">${GEN[k].n}</option>`).join('');
   $('sga').innerHTML = ['brune','corwin','odran','tobias','gaspard'].map(k=>`<option value="${k}">${GEN[k].n}</option>`).join('');
-  const f=[1000,2000,3000,4000,5000,6000,8000,10000].map(v=>`<option value="${v}">${fmt(v)} ¤</option>`).join('');
+  const f=[1000,2000,3000,4000,5000,6000,8000,10000].map(v=>`<option value="${v}">${fmt(v)}</option>`).join('');
   $('sfo').innerHTML=f; $('sfa').innerHTML=f; $('sfo').value=6000; $('sfa').value=3000;
   const pal=()=>{ $('sfo').value=FUNDS[$('spo').value][0]; $('sfa').value=FUNDS[$('spa').value][1]; };
   $('spo').onchange=pal; $('spa').onchange=pal;
@@ -50,7 +49,7 @@ function openArchives(tab){
   for (const [k,n] of AR_TABS){ const b=document.createElement('button'); b.textContent=n; if (k===tab) b.className='on'; b.onclick=()=>openArchives(k); $('arTabs').appendChild(b); }
   let h='';
   if (tab==='revs') for (const r of Object.keys(REV)){ const got=(A.revs||[]).includes(r); h+= got?`<div class="card"><b>${REV[r][0]}</b> <span class="small">· ${REV[r][1]}</span><p style="margin:4px 0;font-style:italic">${REV[r][2]}</p></div>`:`<div class="card sil"><b>???</b></div>`; }
-  if (tab==='fins') for (const F in ALL_VARIANTS){ h+=`<h3>${FIN_NOM[F]}</h3><div style="display:flex;gap:8px;flex-wrap:wrap">`; for (const v of ALL_VARIANTS[F]){ const got=(A.fins||[]).includes(F+'|'+v); h+=`<div class="card${got?'':' sil'}" style="flex:1">${got?'<b>'+v+'</b><div class="small">'+(EPI_VAR[v]||'')+'</div>':'<b>???</b>'}</div>`; } h+='</div>'; }
+  if (tab==='fins') for (const F in ALL_VARIANTS){ const anyF=ALL_VARIANTS[F].some(v=>(A.fins||[]).includes(F+'|'+v)); h+=`<h3>${anyF?FIN_NOM[F]:'???'}</h3><div style="display:flex;gap:8px;flex-wrap:wrap">`; for (const v of ALL_VARIANTS[F]){ const got=(A.fins||[]).includes(F+'|'+v); h+=`<div class="card${got?'':' sil'}" style="flex:1">${got?'<b>'+v+'</b><div class="small">'+(EPI_VAR[v]||'')+'</div>':'<b>???</b>'}</div>`; } h+='</div>'; }
   if (tab==='epis'){ const E=A.epis||{}; if (!Object.keys(E).length) h='<p class="m">Aucun épilogue vu.</p>'; for (const k in E) h+=`<div class="card"><b>${k.replace('|',' — ')}</b>${E[k].map(t=>'<p style="margin:4px 0">'+t+'</p>').join('')}</div>`; }
   if (tab==='perso') for (const k in PERSOS){ const got=(A.persos||[]).includes(k);
     if (!got){ h+=`<div class="card sil" style="display:flex;gap:14px;align-items:center"><div style="width:110px;height:110px;border-radius:10px;background:#000"></div><b>???</b></div>`; continue; }
@@ -58,10 +57,10 @@ function openArchives(tab){
     h+=`<div class="card" style="display:flex;gap:14px;align-items:flex-start"><img src="${pimg(k)}" style="width:110px;height:110px;object-fit:cover;object-position:top;border-radius:10px">
       <div><h3 style="margin:0 0 2px">${GEN[k]?GEN[k].n:(k==='ilmara'?'Reine-Mère Ilmara':'Archonte Malvek')}</h3><div class="${side}" style="margin-bottom:6px">${side==='ost'?'Ostral':'Aldaria'} · ${ROLES[k]} (${AGES[k]?AGES[k]+' ans':'âge inconnu'})</div>
       <p style="margin:0 0 6px">${PERSOS[k]}</p>${g&&g.passif?'<p style="margin:0 0 4px"><b>Passif :</b> '+g.passif+'</p>':''}${g&&g.p&&!g.none?'<p style="margin:0 0 4px"><b>Petit pouvoir — '+g.p.n+' :</b> '+g.p.d+'</p><p style="margin:0"><b>Grand pouvoir — '+g.g.n+' :</b> '+g.g.d+'</p>':''}</div></div>`; }
-  if (tab==='unites'){ h='<div class="ag" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">'; for (const k in UNITS){ const d=UNITS[k]; if (!(A.unites||[]).includes(k)){ h+=`<div class="card sil" style="display:flex;gap:8px;align-items:center"><div style="width:48px;height:48px;background:#000"></div><b>???</b></div>`; continue; } const c=spr(SPRITE_OF[d.side][d.fam],d.side,false,d.pal); h+=`<div class="card" style="display:flex;gap:8px;align-items:center"><img src="${c.toDataURL()}" style="width:48px;image-rendering:pixelated;background:#5a9a3e"><div><b class="${d.side==='O'?'ost':'ald'}">${d.n}</b><div class="small">${FAMN[d.fam]} · palier ${d.pal} · ${fmt(d.cost)} ¤ · dépl. ${d.mv} · vision ${d.vis}${d.rng[1]?' · portée '+(d.rng[0]===d.rng[1]?d.rng[0]:d.rng.join('–')):''}</div></div></div>`; } h+='</div>'; }
+  if (tab==='unites'){ h='<div class="ag" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">'; for (const k in UNITS){ const d=UNITS[k]; if (!(A.unites||[]).includes(k)){ h+=`<div class="card sil" style="display:flex;gap:8px;align-items:center"><div style="width:48px;height:48px;background:#000"></div><b>???</b></div>`; continue; } const c=spr(SPRITE_OF[d.side][d.fam],d.side,false,d.pal); h+=`<div class="card" style="display:flex;gap:8px;align-items:center"><img src="${c.toDataURL()}" style="width:48px;image-rendering:pixelated;background:#5a9a3e"><div><b class="${d.side==='O'?'ost':'ald'}">${d.n}</b><div class="small">${FAMN[d.fam]} · palier ${d.pal} · ${money(d.cost,d.side)} · dépl. ${d.mv} · vision ${d.vis}${d.rng[1]?' · portée '+(d.rng[0]===d.rng[1]?d.rng[0]:d.rng.join('–')):''}</div></div></div>`; } h+='</div>'; }
   if (tab==='musique'){ const heard=A.musique||[]; const N={menu:'État-major',ostral:"Hégémonie d'Ostral",aldaria:"Royaumes d'Aldaria",tension:'Tenir la ligne',malvek:"L'Archonte",varenko:'Thème de Varenko',kessler:'Thème de Kessler',serena:'Thème de Séréna',veyne:'Thème de Veyne',pip:'Thème de Pip',pipE:'Thème de Pip (émancipé)',corwin:'Thème de Corwin',brune:'Thème de Brune',odran:'Thème d\'Odran',tobias:'Thème de Tobias',gaspard:'Thème de Gaspard'}; for (const k in TRACKS){ const got=heard.includes(k); h+=`<div class="card${got?'':' sil'}">${got?`<button onclick="playMusic('${k}',true)">▶</button> <b>${N[k]}</b>`:'<b>???</b>'}</div>`; } h+=`<button onclick="playMusic('menu',true)">Revenir à la musique du menu</button>`; }
-  if (tab==='tuto') for (const k in TUTO){ const seen=TSEEN[k]; h+=`<div class="card${seen?'':' sil'}">${seen?TUTO[k].map(([w,,t])=>'<p style="margin:3px 0"><b>'+NOMS[w]+'</b> : « '+t+' »</p>').join(''):'<b>???</b>'}</div>`; }
-  if (tab==='stats'){ const S=A.stats||{}; const L={missions:'Missions gagnées',defaites:'Missions perdues',campagnes:'Campagnes terminées',detruites:'Unités ennemies détruites',perdues:'Unités perdues',pouvoirs:'Pouvoirs utilisés',escarmouches:'Escarmouches gagnées'}; for (const k in L) h+=`<div class="card">${L[k]} : <b>${S[k]||0}</b></div>`; h+=`<div class="card">Révélations découvertes : <b>${(A.revs||[]).length} / 25</b></div><div class="card">Fins vues : <b>${(A.fins||[]).length} / 15</b></div>`; }
+  if (tab==='tuto') for (const k in TUTO){ const seen=TSEEN[k]||OPT.admin; h+=`<div class="card${seen?'':' sil'}">${seen?TUTO[k].map(([w,,t])=>'<p style="margin:3px 0"><b>'+NOMS[w]+'</b> : « '+t+' »</p>').join(''):'<b>???</b>'}</div>`; }
+  if (tab==='stats'){ const S=A.stats||{}; const L={missions:'Missions gagnées',defaites:'Missions perdues',campagnes:'Campagnes terminées',detruites:'Unités ennemies détruites',perdues:'Unités perdues',pouvoirs:'Pouvoirs utilisés',escarmouches:'Escarmouches gagnées'}; for (const k in L) h+=`<div class="card">${L[k]} : <b>${S[k]||0}</b></div>`; h+=`<div class="card">${(A.revs||[]).length?'Révélations':'???'} découvertes : <b>${(A.revs||[]).length} / 25</b></div><div class="card">Fins vues : <b>${(A.fins||[]).length} / 15</b></div>`; }
   $('arBody').innerHTML=h; show('march');
 }
 // pistes entendues
@@ -88,8 +87,8 @@ setInterval(()=>{ $('bcancel').classList.toggle('on', TOUCH && !!G && (st.mode!=
 $('bcancel').onclick=()=>cancel();
 // fin du tour avec confirmation en tactile
 const _bend=$('bend').onclick;
-$('bend').onclick=()=>{ if (TOUCH && !$('bend').dataset.sure){ $('bend').dataset.sure=1; $('bend').textContent='Confirmer la fin du tour ?'; setTimeout(()=>{ delete $('bend').dataset.sure; $('bend').textContent='Fin du tour'; },2500); return; }
-  delete $('bend').dataset.sure; $('bend').textContent='Fin du tour'; _bend(); };
+$('bend').onclick=()=>{ if (TOUCH && !$('bend').dataset.sure){ $('bend').dataset.sure=1; $('bend').textContent='Confirmer la fin du tour ?'; setTimeout(()=>{ delete $('bend').dataset.sure; $('bend').textContent='Fin du tour (Espace)'; },2500); return; }
+  delete $('bend').dataset.sure; $('bend').textContent='Fin du tour (Espace)'; requestEndTurn(); };
 // zoom (molette / pincer) et déplacement de la vue (clic molette / deux doigts)
 const wrap=$('mapwrap'); let pinch=null, panS=null;
 function zoom(d){ if (!G) return; VIEW.scale=Math.max(1,Math.min(8,VIEW.scale+d)); cv.width=G.W*T*VIEW.scale; cv.height=G.H*T*VIEW.scale; cv.style.width=cv.width+'px'; cv.style.height=cv.height+'px'; wrap.style.justifyContent=cv.width>wrap.clientWidth?'flex-start':'center'; wrap.style.alignItems=cv.height>wrap.clientHeight?'flex-start':'center'; }

@@ -8,10 +8,10 @@
 #app{display:flex;flex-direction:column;height:100%}
 #mapwrap{flex:1;position:relative;overflow:auto;display:flex;align-items:center;justify-content:center;background:radial-gradient(#221a30,#0c0912)}
 #cv{image-rendering:pixelated;display:block;margin:auto;box-shadow:0 0 0 2px #000,0 8px 30px #000a;cursor:pointer}
-#bar{height:178px;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;padding:8px;background:var(--pan);border-top:2px solid var(--line)}
+#bar{height:178px;display:grid;grid-template-columns:.78fr 1.7fr .78fr;gap:8px;padding:8px;background:var(--pan);border-top:2px solid var(--line)}
 .gp{display:flex;gap:10px;background:var(--pan2);border-radius:8px;padding:8px;border:2px solid var(--line)}
 #pO{border-color:#5a46a0}#pA{border-color:#a04040}.gp.r{flex-direction:row-reverse;text-align:right}
-.gp img{width:120px;height:120px;object-fit:cover;object-position:top;border-radius:6px;background:#0006;flex:none}
+.gp img{width:96px;height:96px;object-fit:cover;object-position:top;border-radius:6px;background:#0006;flex:none}
 .gp .c{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
 .nm{font-weight:700;font-size:15px}.funds{color:var(--gold);font-weight:700}.pal{font-size:12px;color:var(--m)}
 .meter{height:14px;background:#0008;border-radius:7px;overflow:hidden;position:relative;border:1px solid #000}
@@ -26,8 +26,10 @@ button:hover:not(:disabled){background:#4c3f68}button:disabled{opacity:.35;curso
 .pw button{flex:1;font-size:12px;padding:4px}
 #mid{display:flex;flex-direction:column;gap:5px;background:var(--pan2);border-radius:8px;padding:8px;border:2px solid var(--line);min-width:0}
 #mid .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
-#info{flex:1;overflow:hidden;font-size:13px}#info .t{font-weight:700}
-#log{font-size:11px;color:var(--m);max-height:38px;overflow:hidden}
+#info{flex:1;overflow:hidden;font-size:13px;min-width:0}#info .t{font-weight:700}.gold{color:var(--gold)}
+.prodhd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.prodhd h2{margin:0 0 10px}#prodt{color:var(--gold);font-weight:800;font-size:24px}
+#log{font-size:11px;color:var(--m);flex:1;overflow:hidden}
+#mid .mb{flex:1;display:flex;gap:10px;min-height:0}#mid .side{width:38%;display:flex;flex-direction:column;gap:4px;min-height:0}#mid .side #bend{margin-top:auto}
 #bend{background:#6a4ad0;border-color:#9a7af0;font-weight:700;padding:7px 14px}
 .tools button{padding:3px 7px;font-size:12px}
 #menu{position:absolute;display:none;flex-direction:column;gap:3px;z-index:5;background:#1a1424ee;padding:5px;border-radius:8px;border:2px solid #5a4c74}
@@ -58,6 +60,8 @@ select{font:inherit;width:100%;background:#2a2236;color:var(--txt);border:1px so
 #powerfx .pl{font-size:15px;letter-spacing:3px;opacity:.85}
 #powerfx .pn{font-size:52px;font-weight:900;text-shadow:3px 3px 0 #000;margin:4px 0}
 #powerfx .pq{font-size:20px;background:#000a;display:inline-block;padding:5px 12px;border-radius:6px;color:#ffe680}
+#powerfx.warn .pn{font-size:38px}#powerfx.warn .band{background:linear-gradient(90deg,#3a2a10,#a07a20 50%,#3a2a10)}
+#powerfx .pd{font-size:18px;margin-top:10px;max-width:760px;background:#000c;padding:8px 12px;border-radius:6px;border-left:4px solid #fff8;line-height:1.35}
 .skip{position:absolute;right:20px;bottom:20px;pointer-events:auto}
 @keyframes band{from{transform:skewY(-6deg) scaleY(0)}}@keyframes slide{from{transform:translateX(-60%);opacity:0}}@keyframes slide2{from{transform:translateX(30%);opacity:0}}
 #combatfx{background:#000b}#combatfx.on{display:flex;align-items:center;justify-content:center}
@@ -94,6 +98,8 @@ select{font:inherit;width:100%;background:#2a2236;color:var(--txt);border:1px so
 #scene.on{display:block}#scene img{position:absolute;left:12px;bottom:12px;width:146px;height:146px;object-fit:cover;object-position:top;border-radius:10px}
 #scene .who{font-weight:800;font-size:17px;margin-bottom:6px}#scene .txt{font-size:18px;line-height:1.45}
 #scene .hint{position:absolute;right:14px;bottom:8px;font-size:11px;color:var(--m)}
+#scene.r{padding:14px 170px 14px 18px;text-align:right}#scene.r img{left:auto;right:12px}#scene.r .hint{right:auto;left:14px}
+#scene.ald{border-color:#b04848}
 #mtitle,#mhq,#mroute,#mdiff,#mending,#mbrief,#mslots,#mreplay{background:radial-gradient(circle at 50% 40%,#241a38,#0c0912)}
 #mbrief .box{background:none;border:0;text-align:center;margin-top:-180px}#mbrief h1{font-size:40px;margin:6px 0;color:#e8dcff}#mbrief canvas{width:340px;image-rendering:pixelated;border:2px solid #000;border-radius:6px;margin-top:10px;opacity:.85}
 #sceneBg{position:fixed;inset:0;z-index:39;display:none;background:#000 center/cover no-repeat}#sceneBg.on{display:block;animation:flick .5s}
@@ -103,13 +109,32 @@ select{font:inherit;width:100%;background:#2a2236;color:var(--txt);border:1px so
 .card{background:var(--pan2);border-radius:8px;padding:8px 10px;margin-bottom:6px}.sil{opacity:.35;filter:blur(.5px)}
 #bcancel{position:fixed;right:12px;top:12px;z-index:9;display:none;background:#7a2a2a;font-size:16px;padding:10px 16px}
 body.touch #bcancel.on{display:block}body.touch button{min-height:44px;min-width:44px}body.touch #menu button{min-height:48px;font-size:17px}
-#bark{position:fixed;bottom:192px;z-index:12;display:none;align-items:center;gap:10px;background:#1a1424f2;border:2px solid #6a4ad0;border-radius:12px;padding:8px 14px 8px 8px;max-width:440px;cursor:pointer;box-shadow:0 6px 20px #000a}
-#bark.on{display:flex;animation:pop .25s}#bark.o{right:14px;border-color:#6a4ad0}#bark.a{left:14px;border-color:#a04040}
-#bark img{width:72px;height:72px;object-fit:cover;object-position:top;border-radius:8px}#bark .who{font-weight:800;font-size:13px}#bark .txt{font-size:15px}
+#bark{position:fixed;bottom:192px;z-index:12;display:none;align-items:center;gap:14px;background:#140f1efa;border:3px solid #6a4ad0;border-radius:14px;padding:10px 20px 10px 10px;max-width:640px;cursor:pointer}
+#bark.on{display:flex;animation:pop .25s}#bark.o{right:14px}#bark.a{left:14px}
+#bark.ost{border-color:#8a6ae0;box-shadow:0 0 18px #8a6ae0aa,0 8px 24px #000c}#bark.ald{border-color:#d05050;box-shadow:0 0 18px #d05050aa,0 8px 24px #000c}
+#bark img{width:120px;height:120px;object-fit:cover;object-position:top;border-radius:10px;flex:none}#bark .who{font-weight:800;font-size:17px;margin-bottom:4px}#bark .txt{font-size:21px;line-height:1.35}
 #bark.shake img,#scene img.shake{animation:shk .4s}
 @keyframes shk{0%,100%{transform:translate(0)}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-4px,1px)}80%{transform:translate(3px,-1px)}}
 @keyframes pop{from{transform:scale(.8);opacity:0}}
 #ver{position:fixed;right:6px;top:4px;font-size:11px;color:#fff6;z-index:3}
+
+#mres{position:fixed;inset:0;z-index:44;display:none;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+#mres.on{display:flex;animation:resIn .5s ease-out}
+#mres .veil{position:absolute;inset:0;background:radial-gradient(ellipse at center,#0000 0%,#000c 70%,#000 100%)}
+#mres .band{position:absolute;left:-5%;right:-5%;top:calc(50% - 70px);height:140px;border-top:4px solid #d8d4e4;border-bottom:4px solid #d8d4e4;box-shadow:0 0 0 3px #0008,0 0 60px var(--glow);animation:bandIn .45s ease-out}
+#mres.win{--glow:#9a7af0}#mres.lose{--glow:#e04040}
+#mres.win .band{background:linear-gradient(90deg,#1a0e3a,#5a3ab0 30%,#8a6ae0 50%,#5a3ab0 70%,#1a0e3a)}
+#mres.lose .band{background:linear-gradient(90deg,#2a0808,#8a1a1a 30%,#c83030 50%,#8a1a1a 70%,#2a0808)}
+#mres .band:before,#mres .band:after{content:"";position:absolute;top:50%;width:46px;height:46px;background:#d8d4e4;transform:translateY(-50%) rotate(45deg);box-shadow:0 0 0 4px #0006}
+#mres .band:before{left:12%}#mres .band:after{right:12%}
+#mres .ttl{position:relative;font-size:96px;font-weight:900;letter-spacing:10px;color:#fff;text-shadow:4px 4px 0 #000,0 0 30px var(--glow);margin-top:10px;animation:ttlIn .6s ease-out}
+#mres .emb{position:absolute;left:50%;top:calc(50% - 180px);width:130px;height:130px;transform:translateX(-50%) rotate(45deg);border:5px solid #d8d4e4;background:#120c1c;overflow:hidden;box-shadow:0 0 0 4px #0008,0 0 40px var(--glow)}
+#mres .emb img{width:184px;height:184px;object-fit:cover;object-position:top;transform:rotate(-45deg) translate(-12px,-22px)}
+#mres .sub{position:absolute;top:calc(50% + 90px);left:0;right:0;text-align:center;font-size:20px;color:#e8e0f4;text-shadow:2px 2px 0 #000}
+#mres .hint{position:absolute;bottom:30px;left:0;right:0;text-align:center;font-size:13px;color:#fff8}
+#mres .ember{position:absolute;width:4px;height:4px;background:var(--glow);box-shadow:0 0 6px var(--glow);animation:ember 3s linear infinite;opacity:0}
+@keyframes ember{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-320px);opacity:0}}
+@keyframes resIn{from{opacity:0}to{opacity:1}}@keyframes bandIn{from{transform:scaleX(.2);opacity:0}to{transform:scaleX(1);opacity:1}}@keyframes ttlIn{from{transform:scale(1.6);opacity:0}to{transform:scale(1);opacity:1}}
 </style></head><body>
 <div id="app">
  <div id="mapwrap"><canvas id="cv"></canvas><div id="menu"></div><div id="bubble"></div></div>
@@ -118,16 +143,16 @@ body.touch #bcancel.on{display:block}body.touch button{min-height:44px;min-width
    <div class="meter" id="meterO"><i></i><b></b></div>
    <div class="pw"><button id="bp">Petit</button><button id="bg">Grand</button></div></div></div>
   <div id="mid"><div class="top"><b id="day"></b><span id="who"></span><span class="tools"><button id="bopt">Options</button> <button id="bhelp">?</button> <button id="bquit">Quitter</button></span></div>
-   <div id="objl" class="small" style="color:var(--gold)"></div><div id="info"></div><div id="log"></div><button id="bend">Fin du tour</button></div>
+   <div class="mb"><div id="info"></div><div class="side"><div id="objl" class="small" style="color:var(--gold)"></div><div id="log"></div><button id="bend">Fin du tour (Espace)</button></div></div></div>
   <div class="gp" id="pA"><img id="imgA"><div class="c"><div class="nm ald"></div><div class="funds"></div><div class="pal"></div>
    <div class="hidden">jauge ??? </div></div></div>
  </div>
 </div>
 <div id="fullsay"></div><div id="banner"></div><div id="ver"></div>
-<div class="fx" id="powerfx"><div class="band"></div><img><div class="txt"><div class="pl"></div><div class="pn"></div><div class="pq"></div></div><button class="skip" id="bskip">Passer ▸</button></div>
+<div class="fx" id="powerfx"><div class="band"></div><img><div class="txt"><div class="pl"></div><div class="pn"></div><div class="pq"></div><div class="pd"></div></div><button class="skip" id="bskip">Passer ▸</button></div>
 <div class="fx" id="combatfx"><canvas id="ccv"></canvas><button class="skip" id="bskip2">Passer ▸</button></div>
-<div class="modal" id="mprod"><div class="box" style="width:460px"><h2>Production</h2><div class="small" id="prodt"></div><div id="prod"></div><p style="text-align:right;margin:10px 0 0"><button id="bprodx">Fermer</button></p></div></div>
-<div class="modal" id="mopt"><div class="box" style="width:360px"><h2>Options</h2>
+<div class="modal" id="mprod"><div class="box" style="width:480px"><div class="prodhd"><h2 id="prodh">Production</h2><div id="prodt"></div></div><div id="prod"></div><p style="text-align:right;margin:10px 0 0"><button id="bprodx">Fermer</button></p></div></div>
+<div class="modal" id="mopt" style="z-index:25"><div class="box" style="width:360px"><h2>Options</h2>
  <label class="small">Animations de combat</label><select id="oanim"><option value="toutes">Toutes</option><option value="miennes">Les miennes seulement</option><option value="aucune">Aucune</option></select>
  <label class="small" style="display:block;margin-top:8px">Vitesse</label><select id="ospeed"><option value="normale">Normale</option><option value="rapide">Rapide</option></select>
  <label style="display:block;margin-top:10px"><input type="checkbox" id="otuto"> Tutoriels</label>
@@ -163,6 +188,8 @@ body.touch #bcancel.on{display:block}body.touch button{min-height:44px;min-width
 <div class="modal" id="mreplay"><div class="box" style="width:520px"><div class="hqtop"><h2>Rejouer une mission</h2><button id="rpClose">Fermer</button></div><p class="small">Rejouer ne change rien à ta campagne.</p><div id="rpList" style="max-height:60vh;overflow:auto"></div></div></div>
 <div id="bark"><img><div><div class="who"></div><div class="txt"></div></div></div>
 <div id="sceneBg"></div>
+<div id="mres"><div class="veil"></div><div class="band"></div><div class="ttl"></div><div class="emb"><img></div><div class="sub"></div><div class="hint">clic ou Espace pour continuer</div></div>
+<div class="modal" id="mquit" style="z-index:43"><div class="box" style="width:460px;text-align:center"><h2>Quitter la mission ?</h2><p id="mqX"></p><div style="display:flex;gap:10px;justify-content:center"><button id="mqNo">Continuer la mission</button><button id="mqYes" style="background:#8a2a2a;border-color:#c04040">Quitter (défaite)</button></div></div></div>
 <div id="scene"><img><div class="who"></div><div class="txt"></div><div class="hint">clic ou Espace ▸</div></div>
 <div class="modal" id="msetup"><div class="box"><h2>Escarmouche</h2><div class="small">Une partie contre l'IA, sur une carte déjà jouée en campagne.</div>
  <div class="setup">

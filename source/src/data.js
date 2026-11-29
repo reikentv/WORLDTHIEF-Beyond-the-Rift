@@ -1,7 +1,10 @@
 "use strict";
 // ======================= DONNÉES VALIDÉES (doc Équilibrage v1) =======================
 const T = 16;
-const VERSION = '1.0';
+// monnaies : Ostral compte en Noyaux, Aldaria en Écus
+const CUR = {O:'Noyaux', A:'Écus'};
+const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
+const VERSION = '1.1';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
@@ -32,8 +35,8 @@ const MOVE = {
 const FAM = ['inf','infl','ecl','choc','art','aa','air','sout','nav'];
 const FAMN = {inf:'Infanterie',infl:'Inf. lourde',ecl:'Éclaireurs',choc:'Choc',art:'Artillerie',aa:'Anti-aérien',air:'Aérien',sout:'Soutien',nav:'Naval'};
 const MAT = {
-  inf: {inf:55,infl:45,ecl:12,choc:5, art:15,aa:5, air:0, sout:14,nav:0},
-  infl:{inf:65,infl:55,ecl:85,choc:55,art:70,aa:65,air:0, sout:75,nav:0},
+  inf: {inf:55,infl:45,ecl:12,choc:5, art:15,aa:5, air:7, sout:14,nav:0},
+  infl:{inf:65,infl:55,ecl:85,choc:55,art:70,aa:65,air:16, sout:75,nav:0},
   ecl: {inf:70,infl:65,ecl:35,choc:6, art:45,aa:5, air:0, sout:45,nav:0},
   choc:{inf:75,infl:70,ecl:85,choc:55,art:70,aa:65,air:0, sout:75,nav:10},
   art: {inf:90,infl:85,ecl:80,choc:70,art:75,aa:75,air:0, sout:80,nav:55},
@@ -62,9 +65,9 @@ const UDEF = {
   ['art',1,'Batterie à rail',9000,4,'roues',2,5,2,{}],
   ['art',2,'Obusier automoteur',7000,5,'chenilles',2,4,1,{}],
   ['art',3,'Mortier tracté',5000,4,'roues',2,3,1,{}],
-  ['aa',1,'Tourelle laser mobile',7000,5,'chenilles',1,1,3,{}],
-  ['aa',2,'Half-track à canons',6000,6,'chenilles',1,1,2,{}],
-  ['aa',3,'Camion à mitrailleuses',5000,6,'roues',1,1,2,{}],
+  ['aa',1,'Tourelle laser mobile',7000,5,'chenilles',1,4,3,{}],
+  ['aa',2,'Half-track à canons',6000,6,'chenilles',1,4,2,{}],
+  ['aa',3,'Camion à mitrailleuses',5000,6,'roues',1,4,2,{}],
   ['air',1,'Chasseur Orage',16000,8,'air',1,1,3,{}],
   ['air',2,'Dernier Faucon',18000,7,'air',1,1,3,{one:1}],
   ['sout',1,'Transporteur antigrav',5000,7,'glisseur',0,0,2,{trans:2,rep:1}],
@@ -89,9 +92,9 @@ const UDEF = {
   ['art',1,'Trébuchet',4500,3,'roues',3,5,1,{}],
   ['art',2,'Bombarde',5500,4,'roues',2,4,1,{}],
   ['art',3,'Canon rayé',6500,4,'roues',2,5,2,{}],
-  ['aa',1,'Baliste à harpon',3500,4,'roues',1,1,2,{solmalus:1}],
-  ['aa',2,'Canon de rempart à mitraille',5000,4,'roues',1,1,2,{}],
-  ['aa',3,'Canon automatique',6000,5,'chenilles',1,1,3,{copie:1}],
+  ['aa',1,'Baliste à harpon',3500,4,'roues',1,4,2,{solmalus:1}],
+  ['aa',2,'Canon de rempart à mitraille',5000,4,'roues',1,4,2,{}],
+  ['aa',3,'Canon automatique',6000,5,'chenilles',1,4,3,{copie:1}],
   ['air',2,"Ballon d'observation",6000,4,'air',1,1,6,{faible:1}],
   ['air',3,'Libellule',14000,7,'air',1,1,3,{copie:1}],
   ['sout',1,'Chariot de vivres',2000,5,'roues',0,0,1,{trans:2}],
@@ -117,8 +120,8 @@ const SPRITE_OF = {O:{inf:'legion',infl:'plasma',ecl:'moto',choc:'titan',art:'ra
 // --- généraux (pouvoirs validés) ---
 const GEN = {
  varenko:{n:'Maréchale Ilsa Varenko',side:'O',jauge:36000,
-   p:{n:'Discipline',q:'La douleur n\'est pas une excuse.',d:'+20 % de dégâts, −1 PV à ses unités (jamais sous 1 PV).'},
-   g:{n:'Ordre Absolu',q:'Personne ne tombe sans ma permission.',d:'+40 % de dégâts, −1 PV à ses unités (jamais sous 1 PV).'},
+   p:{n:'Feu à volonté',q:'Visez. Tirez. Recommencez.',d:'2 unités choisies peuvent attaquer deux fois ce tour.',pick:{n:2,own:1}},
+   g:{n:'Ordre Absolu',q:'Personne ne tombe sans ma permission.',d:'Formation : chaque unité collée à une unité alliée gagne +30 % de dégâts et +30 % de défense jusqu\'à son prochain tour.'},
    full:'Je suis prête. Donnez l\'ordre.'},
  kessler:{n:'Général Dorn Kessler',side:'O',jauge:30000,
    p:{n:'En avant !',q:'Debout, tout le monde ! On y va !',d:'+20 % de dégâts et +1 déplacement aux unités terrestres.'},
@@ -127,17 +130,18 @@ const GEN = {
  serena:{n:'Commandante Séréna Moll',side:'O',jauge:28000,
    p:{n:'Maintenance',q:'Deux minutes. Ne bougez plus.',d:'+2 PV à toutes les machines (tout sauf l\'infanterie).'},
    g:{n:'Surcharge',q:'Toutes les sécurités sautent. Profitez-en.',d:'+2 PV aux machines, et 3 unités choisies retrouvent la technologie du palier 1 pour ce tour.',pick:{n:3,own:1}},
+   g1:{n:'Réparations d\'urgence',q:'Pas le temps de finir. Ça tiendra un tour.',d:'+5 PV à toutes les machines, et 3 machines choisies qui ont déjà agi peuvent rejouer.',pick:{n:3,own:1,machine:1}},
    full:'Les condensateurs sont chargés.'},
  veyne:{n:'Colonel Aurel Veyne',side:'O',jauge:32000,
    p:{n:'Écran de fumée',q:'Un peu de brume, pour la discrétion.',d:'Zone de 3 cases : aucune attaque à distance contre tes unités qui s\'y trouvent jusqu\'à ton prochain tour.',pick:{zone:3}},
    g:{n:'Rideau Noir',q:'Bonne nuit. Vous ne verrez pas le matin.',d:'L\'ennemi ne voit plus rien de la carte pendant son prochain tour.'},
    full:'Quand vous voudrez.'},
  pip:{n:'Lt-général Pip Arkhan',side:'O',jauge:22000,passif:'Unités −10 % de coût.',
-   p:{n:'Un coup de fil',q:'Allô, Papa ? J\'ai besoin d\'un petit service.',d:'1 infanterie gratuite près du QG.'},
-   g:{n:'Les relations de Papa',q:'Mon père connaît tout le monde. Tout le monde !',d:'2 infanteries et 1 éclaireur gratuits près du QG ; jauge suivante +40 %.'},
+   p:{n:'Un coup de fil',q:'Allô, Papa ? J\'ai besoin d\'un petit service.',d:'1 infanterie gratuite près du QG, jouable tout de suite.'},
+   g:{n:'Les relations de Papa',q:'Mon père connaît tout le monde. Tout le monde !',d:'2 infanteries et 1 éclaireur gratuits près du QG, jouables tout de suite ; jauge suivante +40 %.'},
    full:'Je peux appeler Papa, maintenant ?'},
  pipE:{n:'Pip Arkhan (émancipé)',side:'O',jauge:26000,img:'pip',passif:'Infanterie −10 % de dégâts subis.',
-   p:{n:'Au premier rang',q:'Cette fois, c\'est moi qui passe devant.',d:'Une unité choisie : +30 % de dégâts et +1 déplacement.',pick:{n:1,own:1}},
+   p:{n:'Mon propre argent',q:'Chaque pièce, je l\'ai méritée.',d:'1 000 par bâtiment capturé depuis le début de la mission (8 000 au maximum).'},
    g:{n:'Mon propre nom',q:'Je m\'appelle Pip. Pas « le fils de ». Pip !',d:'Infanterie +30 % de dégâts, −20 % de dégâts subis, capture de tout bâtiment en 1 tour.'},
    full:'Je vais prouver que je n\'ai besoin de personne.'},
  brune:{n:'Brune Haskel',side:'A',jauge:24000,passif:'Réparations de 3 PV au lieu de 2.',

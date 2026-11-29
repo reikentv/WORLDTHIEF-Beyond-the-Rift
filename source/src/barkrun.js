@@ -12,6 +12,7 @@ function turnIndex(){ return G.day*2+(G.turn==='A'?1:0); }
 function bark(side, trig){
   if (!G || G.over || !G.bark) return false;
   const g=barkGen(side); if (!g || !BARKS[g] || !BARKS[g][trig]) return false;
+  const gr=G.gen[side]; if ((trig==='repris'||trig==='panne') && (gr==='corwinO' || TRAITRE[gr])) return false; // camp changé : répliques hors contexte
   const B=G.bark, ti=turnIndex(), prio=BARK_PRIO[trig]||3;
   if (B.n>=6) return false;
   if (B.lastTurn===ti) return false;
@@ -25,8 +26,8 @@ function showBark(side, g, e, t){
   b.querySelector('img').src=pimg(g==='pipE'?'pip':g,e);
   b.querySelector('.who').textContent=NOMS[g]||GEN[g]&&GEN[g].n||g; b.querySelector('.who').className='who '+(side==='O'?'ost':'ald');
   b.querySelector('.txt').textContent='« '+t+' »';
-  b.className='on '+(side==='O'?'o':'a')+(['colere','surprise','peur'].includes(e)?' shake':'');
-  clearTimeout(b._t); b._t=setTimeout(()=>b.className='', 3800);
+  b.className='on '+((side==='O')===ORIGHT?'o':'a')+(side==='O'?' ost':' ald')+(['colere','surprise','peur'].includes(e)?' shake':'');
+  clearTimeout(b._t); b._t=setTimeout(()=>b.className='', 5000);
 }
 // ---------- détection des déclencheurs ----------
 const enemyOf = s => s==='O'?'A':'O';
@@ -49,7 +50,7 @@ function barkLead(){
 }
 function barkAfterAttack(res){
   if (!res || !G.bark) return;
-  for (const [u,killed] of [[res.att,res.kill1],[res.def,res.kill2]]){
+  for (const [u,killed] of [[res.att,res.kill2],[res.def,res.kill1]]){
     if (killed){ const d=U(u); if (['choc','air','nav','art'].includes(d.fam) || d.cost>=7000) bark(u.side,'perteValeur'); }
     else if (u && G.units.includes(u) && disp(u.hp)===1) bark(u.side,'unPV'); }
   for (const s of ['O','A']){ const n=G.units.filter(u=>u.side===s && !u.convoy && !u.msg && !u.machine && !u.escort).length;

@@ -70,11 +70,10 @@ function canCarry(t, u){
   const d=U(t); if (!d.trans || t.side!==u.side || t===u) return false;
   if (!d.naval && !['inf','infl'].includes(U(u).fam)) return false;
   if (d.naval && (U(u).mt==='air' || U(u).naval)) return false;
-  const load = t.cargo.reduce((a,c)=>a+(!d.naval&&U(c).fam==='infl'?2:1),0) + (!d.naval&&U(u).fam==='infl'?2:1);
-  return load <= d.trans;
+  return t.cargo.length + 1 <= d.trans; // une place par unité, infanterie lourde comprise
 }
 function reach(u){
-  const res={}, mv=mvOf(u), k0=u.x+','+u.y; res[k0]={c:0,p:null,x:u.x,y:u.y};
+  const res={}, mv=Math.max(0,mvOf(u)-(u.mvUsed||0)), k0=u.x+','+u.y; res[k0]={c:0,p:null,x:u.x,y:u.y};
   const q=[[0,u.x,u.y]];
   while(q.length){ q.sort((a,b)=>a[0]-b[0]); const [c,x,y]=q.shift(); if (c>res[x+','+y].c) continue;
     for (const [dx,dy] of DIRS){ const nx=x+dx, ny=y+dy; if (!inMap(nx,ny)) continue;
@@ -82,6 +81,10 @@ function reach(u){
       const o=unitAt(nx,ny); if (o&&o.side!==u.side) continue;
       const nc=c+mc; if (nc>mv) continue; const kk=nx+','+ny;
       if (!res[kk]||res[kk].c>nc){ res[kk]={c:nc,p:x+','+y,x:nx,y:ny}; q.push([nc,nx,ny]); } } }
+  // embarquement naval : un transport ami sur une case voisine d'une case atteinte
+  if (!['air','naval','glisnav'].includes(U(u).mt)) for (const kk of Object.keys(res)){ const r=res[kk]; if (r.c+1>mv) continue;
+    for (const [dx,dy] of DIRS){ const nx=r.x+dx, ny=r.y+dy; const nk=nx+','+ny; if (res[nk]) continue;
+      const o=unitAt(nx,ny); if (o && o.side===u.side && U(o).naval && canCarry(o,u)) res[nk]={c:r.c+1,p:kk,x:nx,y:ny}; } }
   for (const kk in res){ const r=res[kk]; const o=unitAt(r.x,r.y); r.end=!o||o===u; r.load=!!(o&&o!==u&&canCarry(o,u)); if (r.load) r.end=true; }
   return res;
 }
@@ -119,7 +122,7 @@ function techOf(u){
 }
 function atkMod(att, def){
   const s=att.side; let m=1;
-  const v=pw(s,'varenko'); if (v) m += v==='g'?.4:.2;
+  if (pw(s,'varenko')==='g' && hasAdjAlly(att)) m += .3;
   const k=pw(s,'kessler'); if (k) m += k==='g'?.3:.2;
   if (G.eff.first===att.id) m+=.3;
   if (pw(s,'pipE')==='g' && U(att).fam==='inf') m+=.3;
@@ -130,10 +133,12 @@ function atkMod(att, def){
 function defMod(def){
   const s=def.side; let f=1;
   if (pw(s,'brune')==='g') f*=.8;
+  if (pw(s,'varenko')==='g' && hasAdjAlly(def)) f*=.7;
   if (G.gen[s]==='pipE' && U(def).fam==='inf') f*=.9;
   if (pw(s,'pipE')==='g' && U(def).fam==='inf') f*=.8;
   return f;
 }
+function hasAdjAlly(u){ return G.units.some(o=>o!==u && o.side===u.side && dist(o.x,o.y,u.x,u.y)===1); }
 function stars(u){ return U(u).mt==='air' ? 0 : TINFO[G.map[u.y][u.x]].def; }
 function baseDmg(att, def){
   let b = (MAT[U(att).fam]||{})[U(def).fam] || 0;
@@ -143,10 +148,13 @@ function baseDmg(att, def){
 }
 function canHit(att, def){ return baseDmg(att,def)>0; }
 function smoked(u){ return G.eff.smoke.some(z=>z.side===u.side && dist(z.x,z.y,u.x,u.y)<=z.r); }
-function targetsFrom(u, x, y){
+function targetsFrom(u, x, y, moved){
   if (U(u).rng[1]===0) return [];
-  const [a,b]=U(u).rng; const V=visibleSet(u.side);
+  if (moved==null) moved = (u.mvUsed||0)>0 || x!==u.x || y!==u.y;
+  const [a,b]=U(u).rng; const V=visibleSet(u.side); const aa=U(u).fam==='aa';
   return G.units.filter(o=>{ if (o.side===u.side||!canHit(u,o)) return false; const d=dist(x,y,o.x,o.y); if (d<a||d>b) return false;
+    // anti-aérien : au sol à portée 1 seulement ; contre l'aérien à distance seulement s'il n'a pas bougé
+    if (aa && d>1 && (U(o).mt!=='air' || moved)) return false;
     if (!V.has(o.x+','+o.y)) return false; if (d>1 && smoked(o)) return false; if (o.escort && G.obj.escortSafe) return false; return true; });
 }
 function calcDmg(att, attHp, def, defHp, luck){
@@ -205,7 +213,7 @@ function capture(u){
   const k=u.x+','+u.y; let c=G.capt[k]; if (!c||c.id!==u.id) c={id:u.id,left:20};
   c.left -= (pw(u.side,'pipE')==='g') ? 20 : 10; G.capt[k]=c;
   let prev=null;
-  if (c.left<=0){ prev=G.own[u.y][u.x]; G.own[u.y][u.x]=u.side; delete G.capt[k];
+  if (c.left<=0){ prev=G.own[u.y][u.x]; G.own[u.y][u.x]=u.side; delete G.capt[k]; G.nCapt=G.nCapt||{O:0,A:0}; G.nCapt[u.side]++;
     logMsg(`${TINFO[G.map[u.y][u.x]].n} capturé${G.map[u.y][u.x]==='ville'?'e':''} !`, u.side);
     if (G.map[u.y][u.x]==='qg' && prev && prev!==u.side) endGame(u.side,'qg');
     if (u.side==='O' && G.obj.prison && G.obj.prison[0]===u.x && G.obj.prison[1]===u.y) endGame('O','prison'); }
@@ -244,7 +252,8 @@ function startTurn(side){
   G.funds[side]+=inc;
   if (side==='A' && G.obj.waves && G.obj.waves.includes(G.day)) reinforce();
   for (const u of G.units) if (u.side===side){
-    u.done=false; u.extra=false; u.rejoue=false; u.panne=false;
+    u.done=false; u.extra=false; u.rejoue=false; u.panne=false; u.mvUsed=0; u.atk2=false; u.atkN=0;
+    for (const c of (u.cargo||[])){ c.boardedNow=false; c.done=false; c.mvUsed=0; }
     const t=G.map[u.y][u.x], d=U(u);
     if (TINFO[t].prop && G.own[u.y][u.x]===side && u.hp<100 && (d.mt!=='air'||t==='base') && (!d.naval||t==='port')){
       const heal=Math.min(G.gen[side]==='brune'?30:20, 100-u.hp), cost=Math.ceil(d.cost*heal/100);
@@ -281,21 +290,31 @@ function nearHQSpots(side, n){
   for (const [x,y] of cand){ if (out.length>=n) break; if (!unitAt(x,y) && costFor(UNITS[`${side}-inf-1`]||UNITS[`O-inf-1`],x,y)!=null && !out.some(o=>o[0]===x&&o[1]===y)) out.push([x,y]); }
   return out;
 }
+// définition d'un pouvoir (Séréna change de grand pouvoir au palier 1)
+function powDef(g, lvl, side){ const b=TRAITRE[g]||g; if (b==='serena' && lvl==='g' && G && G.pal && G.pal[side]===1) return GEN.serena.g1; return GEN[g][lvl]; }
+const fmtN = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');
 function usePower(side, lvl, picks){
   if (typeof barkPower==='function') barkPower(side);
   if (!canPower(side,lvl)) return false;
-  const g=genOf(side); G.meter[side]=0; G.uses[side]++; G.power[side]=lvl;
+  const g=genOf(side);
+  // coût : le grand pouvoir vide la barre ; le petit en prend 50 % (65 % si la barre est remplie à 75 % ou plus)
+  if (lvl==='g') G.meter[side]=0;
+  else { const full=G.gmax[side]; const cost = G.meter[side] >= full*.75 ? full*.65 : full*.5; G.meter[side]=Math.max(0, G.meter[side]-cost); }
+  G.uses[side]++; G.power[side]=lvl;
   const base=GEN[g].jauge; let grow=Math.min(1, .2*G.uses[side]); if (g==='pip' && lvl==='g') grow=Math.min(1,grow+.2);
   G.gmax[side]=Math.round(base*(1+grow));
   const mine=G.units.filter(u=>u.side===side);
   const heal=(arr,v)=>arr.forEach(u=>u.hp=Math.min(100,u.hp+v));
   switch(g){
-    case 'varenko': mine.forEach(u=>u.hp=Math.max(Math.min(u.hp,10), u.hp-10)); break;
-    case 'serena': heal(mine.filter(isMachine),20); if (lvl==='g') G.eff.surcharge=(picks||[]).slice(0,3); break;
+    case 'varenko': if (lvl==='p') for (const id of (picks||[]).slice(0,2)){ const u=G.units.find(o=>o.id===id); if (u) u.atk2=true; } break;
+    case 'serena':
+      if (lvl==='g' && G.pal[side]===1){ heal(mine.filter(isMachine),50);
+        for (const id of (picks||[]).slice(0,3)){ const u=G.units.find(o=>o.id===id); if (u && isMachine(u) && !u.panne){ u.done=false; u.mvUsed=0; u.atkN=0; } } }
+      else { heal(mine.filter(isMachine),20); if (lvl==='g') G.eff.surcharge=(picks||[]).slice(0,3); } break;
     case 'veyne': if (lvl==='p'){ const p=picks&&picks[0]; if (p) G.eff.smoke.push({side,x:p[0],y:p[1],r:3}); } else G.eff.blind[OPP[side]]=true; break;
     case 'pip': { const spots=nearHQSpots(side, lvl==='g'?3:1); const fams=lvl==='g'?['inf','inf','ecl']:['inf'];
-      spots.forEach(([x,y],i)=>{ const d=UNITS[`${side}-${fams[i]}-${G.pal[side]}`]||unitFor(side,fams[i],G.pal[side]); if (d){ const u=addUnit(d.key,side,x,y); u.done=true; } }); break; }
-    case 'pipE': if (lvl==='p' && picks && picks[0]) G.eff.first=picks[0]; break;
+      spots.forEach(([x,y],i)=>{ const d=UNITS[`${side}-${fams[i]}-${G.pal[side]}`]||unitFor(side,fams[i],G.pal[side]); if (d){ addUnit(d.key,side,x,y); } }); break; }
+    case 'pipE': if (lvl==='p'){ const n=(G.nCapt&&G.nCapt[side])||0, gain=Math.min(8000, n*1000); G.funds[side]+=gain; logMsg(`Mon propre argent : +${fmtN(gain)}.`, side); } break;
     case 'brune': heal(mine, lvl==='g'?30:20); break;
     case 'corwin': case 'corwinO': if (lvl==='g' && picks && picks[0]) G.eff.prime={side,id:picks[0]}; break;
     case 'odran': if (lvl==='p'){ const p=picks&&picks[0]; if (p) G.eff.reveal.push({side,x:p[0],y:p[1],r:5}); }
@@ -305,7 +324,7 @@ function usePower(side, lvl, picks){
                      if (spot){ const key=lk.key; const u=addUnit(key,side,spot[0],spot[1]); u.done=true; u.stolen=true; G.lastKilled[side]=null; logMsg(`${UNITS[key].n} passe sous les ordres de Tobias !`,side); } } } break;
   }
   if (g==='corwinO' && lvl==='g' && picks && picks[0]) G.eff.prime={side,id:picks[0]};
-  logMsg(`${GEN[g].n} : « ${GEN[g][lvl].n} » !`, side);
+  logMsg(`${GEN[g].n} : « ${powDef(g,lvl,side).n} » !`, side);
   return true;
 }
 function nearAround(x,y){ const o=[]; for (let r=1;r<=3;r++) for (let dy=-r;dy<=r;dy++) for (let dx=-r;dx<=r;dx++) if (Math.abs(dx)+Math.abs(dy)===r) o.push([x+dx,y+dy]); return o; }
