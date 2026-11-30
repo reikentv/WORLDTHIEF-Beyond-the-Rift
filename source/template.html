@@ -31,7 +31,7 @@ button:hover:not(:disabled){background:#4c3f68}button:disabled{opacity:.35;curso
 #log{font-size:11px;color:var(--m);flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4c74 transparent}
 #bar>*{min-height:0;overflow:hidden}#mid .side #objl{flex:none;max-height:34px;overflow-y:auto}
 #mid .mb{flex:1;display:flex;gap:10px;min-height:0}#mid .side{width:38%;display:flex;flex-direction:column;gap:4px;min-height:0}
-#mid{position:relative}#bend{position:absolute;left:50%;top:9px;transform:translateX(-50%);background:#6a4ad0;border-color:#9a7af0;font-weight:700;padding:2px 10px;font-size:11px;white-space:nowrap}
+#bendRow{display:flex;justify-content:center;flex:none}#bend{background:#6a4ad0;border-color:#9a7af0;font-weight:700;padding:2px 10px;font-size:11px;white-space:nowrap}
 .tools button{padding:3px 7px;font-size:12px}
 #menu{position:absolute;display:none;flex-direction:column;gap:3px;z-index:5;background:#1a1424ee;padding:5px;border-radius:8px;border:2px solid #5a4c74}
 #menu button{text-align:left;min-width:110px}#menu .red{background:#7a2a2a}#menu .gold{background:#7a6020}
@@ -173,7 +173,8 @@ table.mt{width:100%;border-collapse:collapse;font-size:14px}table.mt th{text-ali
   <div class="gp" id="pO"><img id="imgO"><div class="c"><div class="nm ost"></div><div class="funds"></div><div class="pal"></div>
    <div class="meter" id="meterO"><i></i><b></b></div>
    <div class="pw"><button id="bp">Petit</button><button id="bg">Grand</button></div></div></div>
-  <div id="mid"><div class="top"><b id="day"></b><span id="who"></span><button id="bend">Fin du tour (Espace)</button><span class="tools"><button id="bopt">Options</button> <button id="bhelp">?</button> <button id="bquit">Quitter</button></span></div>
+  <div id="mid"><div class="top"><b id="day"></b><span id="who"></span><span class="tools"><button id="bopt">Options</button> <button id="bhelp">?</button> <button id="bquit">Quitter</button></span></div>
+   <div id="bendRow"><button id="bend">Fin du tour (Espace)</button></div>
    <div class="mb"><div id="info"></div><div class="side"><div id="objl" class="small" style="color:var(--gold)"></div><div id="log"></div></div></div></div>
   <div class="gp" id="pA"><img id="imgA"><div class="c"><div class="nm ald"></div><div class="funds"></div><div class="pal"></div>
    <div class="hidden">jauge ??? </div></div></div>

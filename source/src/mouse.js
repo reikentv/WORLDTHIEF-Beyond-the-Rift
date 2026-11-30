@@ -83,7 +83,12 @@ cv.addEventListener('mousemove', e=>{
     const spot=attackSpotFor(st.sel,o); st.dragAtk={e:o,spot};
     if (spot && (spot[0]!==st.sel.x||spot[1]!==st.sel.y)){ const last=st.path&&st.path[st.path.length-1]; if (!last||last[0]!==spot[0]||last[1]!==spot[1]) st.path=pathTo(st.R,spot[0],spot[1]); }
     return; }
-  st.dragAtk=null; updatePath(t);
+  st.dragAtk=null;
+  // en glisser-déposer, hors de la zone : le trait va vers la case accessible la plus proche de la souris
+  if (st.drag && st.R && !(st.R[t.x+','+t.y]||{}).end){ let b=null;
+    for (const k in st.R){ const r=st.R[k]; if (!r.end || (unitAt(r.x,r.y) && unitAt(r.x,r.y)!==st.sel)) continue; const d=Math.hypot(r.x-t.x,r.y-t.y); if (!b||d<b.d) b={r,d}; }
+    if (b){ st.path=pathTo(st.R,b.r.x,b.r.y); st.dragNear=[b.r.x,b.r.y]; return; } }
+  st.dragNear=null; updatePath(t);
 });
 let suppressClick=false;
 window.addEventListener('mouseup', async e=>{
@@ -102,7 +107,8 @@ window.addEventListener('mouseup', async e=>{
   st.justSel=false;
   let r=st.R && st.R[t.x+','+t.y];
   if (r && r.end){ await moveTo(t.x,t.y); return; }
-  // relâché hors de la zone : l'unité va à la dernière case valide du trait
+  // relâché hors de la zone : l'unité va à la case accessible la plus proche de la souris
+  if (st.dragNear){ const [nx,ny]=st.dragNear; st.dragNear=null; st.path=pathTo(st.R,nx,ny); await moveTo(nx,ny); return; }
   if (st.path && st.R) for (let i=st.path.length-1;i>0;i--){ const [px,py]=st.path[i], q=st.R[px+','+py]; if (q && q.end && !unitAt(px,py)){ st.path=st.path.slice(0,i+1); await moveTo(px,py); return; } }
   cancel();
 });

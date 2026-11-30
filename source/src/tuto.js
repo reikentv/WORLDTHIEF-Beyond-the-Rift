@@ -59,3 +59,6 @@ async function missionTutos(id){
   if (id==='M23') await tuto('faille');
   if (arc>=2 && G.map.some((r,y)=>r.some((t,x)=>t==='base'&&G.own[y][x]==='A'))) await tuto('aerien');
 }
+
+// les tutoriels reviennent à chaque nouvelle campagne, ou à la demande depuis les Options
+function resetTutos(){ TSEEN={}; try{ localStorage.setItem('wt_tuto','{}'); }catch(e){} }

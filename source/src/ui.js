@@ -27,8 +27,11 @@ function layout(){
   let s=Math.floor(Math.min(aw/(G.W*T), ah/(G.H*T))); if (s<2) s=2; VIEW.scale=s;
   cv.width=G.W*T*s; cv.height=G.H*T*s; cv.style.width=cv.width+'px'; cv.style.height=cv.height+'px';
 }
-window.addEventListener('resize', ()=>{ if (G) layout(); });
-function loop(){ st.frame++; if (G){ computeMarks(); drawFrame(ctx, st); placeBubble(); } requestAnimationFrame(loop); }
+// plein écran ou fenêtre redimensionnée : on recalcule, on force le redessin du terrain
+const relayout = () => { if (G){ try{ layout(); terrainDirty=true; }catch(e){ console.error(e); } } };
+window.addEventListener('resize', relayout); document.addEventListener('fullscreenchange', ()=>setTimeout(relayout,50));
+// boucle d'affichage incassable : une erreur de dessin ne doit jamais figer l'écran
+function loop(){ requestAnimationFrame(loop); st.frame++; if (G){ try{ computeMarks(); drawFrame(ctx, st); placeBubble(); }catch(e){ if (!loop.err){ loop.err=1; console.error(e); } terrainDirty=true; } } }
 function computeMarks(){
   const m=[]; const u=st.sel;
   if (u && st.mode==='move' && st.R){

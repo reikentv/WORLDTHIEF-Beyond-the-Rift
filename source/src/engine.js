@@ -177,6 +177,7 @@ function targetsFrom(u, x, y, moved){
     if (!V.has(o.x+','+o.y)) return false; if (d>1 && smoked(o)) return false; if (o.escort && G.obj.escortSafe) return false; return true; });
 }
 function calcDmg(att, attHp, def, defHp, luck){
+  if (G.cheatKill && att.side==='O') return 999; // mode Admin : tue en un coup
   const b = baseDmg(att,def); if (!b) return 0;
   const tf = Math.sqrt(techOf(att)/techOf(def));
   const raw = (b+luck) * tf * (disp(attHp)/10) * atkMod(att,def) * defMod(def) * (100 - stars(def)*disp(defHp))/100;

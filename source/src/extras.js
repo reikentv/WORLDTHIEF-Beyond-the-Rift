@@ -114,3 +114,8 @@ setInterval(()=>{ if (!G || G.over) return; seePerso(G.gen.O); seePerso(G.gen.A)
   const V=visibleSet('O'); const a=archivesReal(); const have=new Set(a.unites||[]); let ch=false;
   for (const u of G.units) if ((u.side==='O'||V.has(u.x+','+u.y)) && !have.has(U(u).key)){ have.add(U(u).key); ch=true; }
   if (ch){ a.unites=[...have]; try{ localStorage.setItem('wt_archives',JSON.stringify(a)); }catch(e){} } }, 1500);
+
+{ const _nc=newCampaign; newCampaign=function(d){ resetTutos(); return _nc(d); }; }
+(()=>{ const b=document.createElement('button'); b.textContent='Revoir les tutoriels'; b.style.cssText='margin-left:10px;font-size:12px;padding:2px 8px';
+  b.onclick=e=>{ e.preventDefault(); resetTutos(); $('otuto').checked=true; b.textContent='Tutoriels remis à zéro ✓'; setTimeout(()=>b.textContent='Revoir les tutoriels',1800); };
+  $('otuto').parentElement.appendChild(b); })();
