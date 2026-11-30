@@ -288,3 +288,50 @@ missionCfg = (old => function(id){ const cfg=old(id); const m=MIS[id];
   b.onclick=()=>{ fill(); show('mcheatHQ'); }; $('chqX').onclick=()=>hide('mcheatHQ');
   setInterval(()=>{ b.style.display = OPT.admin && $('mhq').classList.contains('on') ? '' : 'none'; if (!OPT.admin && OPT.allMis) OPT.allMis=false; }, 400);
 })();
+
+// ---------- La Route des Réfugiés : une interlude, un compromis à trouver avant de combattre ----------
+const RATIONS = "Les rations du convoi";
+function ratLines(og, ag){
+  const f=FEM.includes(og);
+  return [narr("Sur la route de Ferrand, le convoi de rations destiné à nos armées rattrape une colonne de réfugiés. Des civils d'Ostral."),
+    say(og,"Des civils d'Ostral. Ils ont fui par la Faille. Ils n'ont nulle part où aller.",'tristesse'),
+    say(ag,"Des enfants… C'est ça, votre armée d'invasion ?",'doute'),
+    say(ag,"Vos chariots sentent le pain. Et vos propres gens meurent de faim derrière moi.",'determination'),
+    say(og,"Ces rations sont pour nos soldats. Sans elles, l'armée ne tiendra pas une semaine.",'doute'),
+    say(ag,"Alors passez de force. Mais il faudra me passer dessus, et vos réfugiés resteront le ventre vide. Ostral affame déjà son peuple. Vous allez continuer ?",'colere'),
+    say(og,"Et si je leur donne tout, ce sont nos soldats qui auront faim au prochain combat.",'tristesse'),
+    say(ag,"Il y a un milieu. Une part pour eux, et je laisse passer le reste. Personne ne mange assez. Mais personne ne meurt ce soir.",'neutre'),
+    say(og,'… La décision vous revient.','determination')];
+}
+// effets : brutalité et loyauté de chacun selon son caractère
+const RAT_FX = {
+  combat:{brut:10, loy:{varenko:1,kessler:-1,serena:-2,veyne:-1,pip:0}, resp:-3},
+  partage:{brut:-5, loy:{varenko:0,kessler:1,serena:1,veyne:2,pip:1}, resp:1},
+  abandon:{brut:-10, loy:{varenko:-2,kessler:1,serena:2,veyne:0,pip:-1}, resp:3}};
+function ratApply(k){ const F=RAT_FX[k]; brut(F.brut); for (const g in F.loy){ const n=F.loy[g]; if (n && present(g)) loy(g, n>0?up(n):dn(-n)); } resp('brune',F.resp); C.f.rations=k; }
+startMission = (old => async function(id){
+  if (id!=='M20bis' || REPLAY || !C || C.f.rations) return old(id);
+  CAMP=true; C.cur=id; C.mid=null; saveC(); screen(null); hide('mhq'); hide('mroute');
+  const mm=MIS[id], og=oGenFor(id), ag=aGenFor(id)==='brune'?'brune':aGenFor(id);
+  $('brA').textContent=ARC_NOM[mm[1]].toUpperCase(); $('brT').textContent=mm[0]; $('brS').textContent='Interlude · '+SEASONN[mm[5]];
+  drawMini($('brC'), mapFor(id), mm[5]); show('mbrief');
+  await playLines(ratLines(og, ag));
+  const f=FEM.includes(og);
+  REACT[RATIONS]=[
+    ['Combattre',[[og,'determination','Les rations passeront. Les réfugiés suivront s\'ils peuvent.'],[ag,'colere','Vous affamez vos propres enfants. Alors battez-vous.']]],
+    ['Partager',[[ag,'doute','Une part. Ce n\'est pas assez… mais c\'est plus qu\'Ostral ne leur a jamais donné.'],[og,'neutre','Nos soldats serreront leur ceinture. Moi aussi.']]],
+    ['Abandonner',[[og,'tristesse','Donnez-leur tout. L\'armée attendra.'],[ag,'surprise',`… Vous êtes ${f?'sérieuse':'sérieux'} ?`],[og,'determination','Nourrissez-les.'],
+      'Ce soir-là, les réfugiés d\'Ostral mangent à leur faim. Les soldats, eux, se couchent le ventre vide.']]];
+  const label = await choose(RATIONS, "Brune barre la route. Les réfugiés d'Ostral ont faim, et les rations sont destinées à l'armée.",[
+    ['Combattre et garder les rations',()=>ratApply('combat')],
+    ['Partager les rations',()=>ratApply('partage')],
+    ['Abandonner la cargaison aux réfugiés',()=>ratApply('abandon')]], ag);
+  hide('mbrief'); saveC();
+  if (C.f.rations==='combat'){ C.cur=null; return old(id); }   // le combat d'escorte a lieu
+  CAMP=false; return missionWon(id);                              // compromis : la mission est réglée sans combattre
+})(startMission);
+// la réplique de fin de Brune (« J'ai laissé passer le dernier chariot ») ne concerne que le combat
+playScene = (old => function(key, part='avant'){
+  if (key==='M20bis' && C && C.f && C.f.rations && C.f.rations!=='combat') return Promise.resolve();
+  if (key==='M20bis' && part==='avant' && C && C.f && C.f.rations==='combat') return Promise.resolve();   // déjà joué dans l'interlude
+  return old(key, part); })(playScene);
