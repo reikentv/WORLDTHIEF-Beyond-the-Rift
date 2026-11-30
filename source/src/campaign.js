@@ -147,7 +147,7 @@ function missionCfg(id){
   const inf=armyA.find(x=>x[0]==='inf'); if (inf) inf[1]=Math.max(1,inf[1]+extra);
   const obj = Object.assign({}, m[7]||{});
   if (obj.prison){ const p=prisonOf(map); if (p) obj.prison=p; else delete obj.prison; }
-  const arcBonus = arc===2?1.1:arc===3?1.15:1;
+  const arcBonus = arc===2?1.1:arc===3?1.1:1;
   let fO = Math.round(F.f[0]*d.f/100)*100;
   if (C.f.mineurs && arc===2) fO+=1000;
   if (C.f.bonusFonds){ fO+=C.f.bonusFonds; C.f.bonusFonds=0; }

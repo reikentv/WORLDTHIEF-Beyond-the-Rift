@@ -4,7 +4,7 @@ const T = 16;
 // monnaies : Ostral compte en Noyaux, Aldaria en Écus
 const CUR = {O:'Noyaux', A:'Écus'};
 const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
-const VERSION = '1.4';
+const VERSION='1.5';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
@@ -123,20 +123,20 @@ const SPRITE_OF = {O:{inf:'legion',infl:'plasma',ecl:'moto',choc:'titan',art:'ra
 
 // --- généraux (pouvoirs validés) ---
 const GEN = {
- varenko:{n:'Maréchale Ilsa Varenko',side:'O',jauge:36000,
+ varenko:{n:'Maréchale Ilsa Varenko',side:'O',jauge:36000,passif:'Unités collées à un allié : +10 % de défense.',
    p:{n:'Feu à volonté',q:'Visez. Tirez. Recommencez.',d:'2 unités choisies peuvent attaquer deux fois ce tour.',pick:{n:2,own:1}},
    g:{n:'Ordre Absolu',q:'Personne ne tombe sans ma permission.',d:'Formation : chaque unité collée à une unité alliée gagne +30 % de dégâts et +30 % de défense jusqu\'à son prochain tour.'},
    full:'Je suis prête. Donnez l\'ordre.'},
- kessler:{n:'Général Dorn Kessler',side:'O',jauge:30000,
+ kessler:{n:'Général Dorn Kessler',side:'O',jauge:30000,passif:'Charge : +10 % de dégâts si l\'unité s\'est déplacée avant d\'attaquer.',
    p:{n:'En avant !',q:'Debout, tout le monde ! On y va !',d:'+20 % de dégâts et +1 déplacement aux unités terrestres.'},
    g:{n:'Rouleau compresseur',q:'On ne s\'arrête pas ! On ne s\'arrête JAMAIS !',d:'+30 % de dégâts ; une unité qui détruit un ennemi rejoue une fois.'},
    full:'Ça me démange, là !'},
- serena:{n:'Commandante Séréna Moll',side:'O',jauge:28000,
+ serena:{n:'Commandante Séréna Moll',side:'O',jauge:28000,passif:'Machines hors bâtiment : +1 PV au début du tour.',
    p:{n:'Maintenance',q:'Deux minutes. Ne bougez plus.',d:'+2 PV à toutes les machines (tout sauf l\'infanterie).'},
    g:{n:'Surcharge',q:'Toutes les sécurités sautent. Profitez-en.',d:'+2 PV aux machines, et 3 unités choisies retrouvent la technologie du palier 1 pour ce tour.',pick:{n:3,own:1}},
    g1:{n:'Réparations d\'urgence',q:'Pas le temps de finir. Ça tiendra un tour.',d:'+5 PV à toutes les machines, et 3 machines choisies qui ont déjà agi peuvent rejouer.',pick:{n:3,own:1,machine:1}},
    full:'Les condensateurs sont chargés.'},
- veyne:{n:'Colonel Aurel Veyne',side:'O',jauge:32000,
+ veyne:{n:'Colonel Aurel Veyne',side:'O',jauge:32000,passif:'Brouillard : ses unités ne sont vues qu\'au contact. Sans brouillard : unités à distance +10 % de dégâts.',
    p:{n:'Écran de fumée',q:'Un peu de brume, pour la discrétion.',d:'Zone de 3 cases : aucune attaque à distance contre tes unités qui s\'y trouvent jusqu\'à ton prochain tour.',pick:{zone:3}},
    g:{n:'Rideau Noir',q:'Bonne nuit. Vous ne verrez pas le matin.',d:'L\'ennemi ne voit plus rien de la carte pendant son prochain tour.'},
    full:'Quand vous voudrez.'},
@@ -152,7 +152,7 @@ const GEN = {
    p:{n:'Une tournée',q:'Une tournée pour les braves !',d:'+2 PV à toutes ses unités.'},
    g:{n:'Tournée générale',q:'C\'est la maison qui régale ! Tenez bon !',d:'+3 PV à toutes ses unités et −20 % de dégâts subis jusqu\'à son prochain tour.'},
    full:'La tournée est prête !'},
- corwin:{n:'Capitaine Corwin Vale',side:'A',jauge:30000,
+ corwin:{n:'Capitaine Corwin Vale',side:'A',jauge:30000,passif:'Chaque ennemi détruit rapporte 10 % de son coût.',
    p:{n:'Contrat',q:'Chaque tête a un prix. Encaissez.',d:'Chaque unité ennemie détruite ce tour rapporte 50 % de son coût.'},
    g:{n:'Prime sur la tête',q:'Celui-là vaut de l\'or. Ramenez-le-moi.',d:'Une unité ennemie désignée : ses attaques contre elle +40 %, la détruire rapporte 75 % de son coût.',pick:{n:1,enemy:1}},
    full:'Le contrat est prêt.'},
@@ -160,11 +160,11 @@ const GEN = {
    p:{n:'Présage',q:'La lumière se pose là où vous vous cachez.',d:'Révèle les unités cachées dans une zone de 5 cases.',pick:{zone:5}},
    g:{n:'Le fil du destin',q:'Je tiens votre fil. Je sais où il mène.',d:'2 unités ennemies restent visibles 2 tours, avec leurs déplacements.',pick:{n:2,enemy:1}},
    full:'Le fil se tend.'},
- tobias:{n:'Maître Tobias Grell',side:'A',jauge:32000,
+ tobias:{n:'Maître Tobias Grell',side:'A',jauge:32000,passif:'Copies : 5 % de chance de panne au lieu de 10 %.',
    p:{n:'Récupération',q:'Un coup de marteau et ça repart.',d:'Une unité +3 PV ; si c\'est une copie, pas de panne pendant 2 tours.',pick:{n:1,own:1}},
    g:{n:'Rétro-ingénierie',q:'Merci pour les pièces. Je vais les garder.',d:'La dernière unité ennemie détruite par son camp réapparaît réparée sous ses ordres.'},
    full:'L\'atelier est prêt.'},
- gaspard:{n:'Sire Gaspard de Montclair',side:'A',jauge:26000,
+ gaspard:{n:'Sire Gaspard de Montclair',side:'A',jauge:26000,passif:'Cavalerie : +10 % de dégâts.',
    p:{n:'Fanfaronnade',q:'Admirez la cavalerie des Montclair !',d:'Cavalerie +20 % de dégâts.'},
    g:{n:'Panache',q:'Pour la gloire ! Et pour mon portrait !',d:'Cavalerie +1 déplacement, +30 % de dégâts, aucune riposte.'},
    full:'Mon cheval piaffe !'}};

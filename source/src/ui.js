@@ -53,7 +53,7 @@ function refresh(){
   $('objl').innerHTML = objText();
   $('who').innerHTML = G.turn==='O' ? '<span class="ost">Ton tour</span>' : '<span class="ald">Tour d\'Aldaria…</span>';
   for (const s of ['O','A']){ const g=GEN[G.gen[s]], p=$('p'+s);
-    p.querySelector('.nm').textContent=g.n; p.querySelector('.funds').textContent=money(G.funds[s], s==='A'&&['emeutiers','personne'].includes(G.gen.A)?'O':s);
+    p.querySelector('.nm').textContent=g.n; p.querySelector('.nm').title=g.passif?'Passif : '+g.passif:''; p.querySelector('.funds').textContent=money(G.funds[s], s==='A'&&['emeutiers','personne'].includes(G.gen.A)?'O':s);
     p.querySelector('.pal').textContent='Palier '+G.pal[s]+(G.power[s]?' · '+powDef(G.gen[s],G.power[s],s).n+' actif':''); }
   $('pA').querySelector('.hidden').style.visibility = $('imgA').style.visibility = GEN[G.gen.A].none?'hidden':'visible';
   // jauge du joueur visible, jauge ennemie cachée

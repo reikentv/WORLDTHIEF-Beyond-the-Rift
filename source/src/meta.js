@@ -104,11 +104,11 @@ const AFTER = {
    ['La laisser partir',()=>{ brut(-3); resp('gaspard',1); }],
    ['Prisonniers',()=>{}],
    ['Exécuter',()=>{ brut(6); loy('kessler',dn(1)); resp('gaspard',-3); }]],'varenko'); },
- M8: async()=>{ await m8Recompense(); await playScene('M8','apres'); C.st.pip='captif'; C.captive='pip'; C.captiveSince=0; await tuto('captif'); },
+ M8: async()=>{ await m8Recompense(); await playScene('M8','apres'); C.st.pip='captif'; C.captive='pip'; C.captiveSince=0; loy('pip',-10); await tuto('captif'); },
  M9B: async()=>{ await choose('Le Sanctuaire des Brumes','Le sanctuaire est à nous.',[
    ['Épargner le sanctuaire',()=>{ brut(-3); loy('serena',up(1)); resp('odran',1); gainRev('R25'); }],
    ['Le raser',()=>{ brut(3); loy('kessler',up(1)); resp('odran',-3); }]],'serena'); },
- M10: async()=>{ const l=C.loy.pip; loy('pip',10); C.captive=null;
+ M10: async()=>{ const l=C.loy.pip; if (C.captiveSince<=2) loy('pip',10); C.captive=null;
    if (l>=60 && C.f.proPip && !C.f.pipFils){ C.f.pipEmancipe=true; C.st.pip='ok';
      await playLines([say('pip',"Mon père n'a rien payé pour moi. Rien. C'est vous qui êtes venus.",'determination'), say('pip',"Je ne veux plus être le fils de quelqu'un.",'determination'), narr('Pip s\'émancipe : nouveaux pouvoirs, nouveau passif.')]); }
    else if (l>=40){ C.st.pip='ok'; await playLines([say('pip','Je savais que Papa vous enverrait !','joie')]); }
@@ -136,13 +136,13 @@ const AFTER = {
    const L=[say('varenko','Repli général.','colere')];
    if (present('veyne') && cap!=='veyne'){ L.push(say('veyne','Partez. Je couvre la retraite.','determination'));
      if (!C.f.reserveVeyne){ C.st.veyne='mort'; L.push(narr('Veyne ne revient pas de Hautbrune.')); } else L.push(narr('Grâce à la réserve, Veyne rejoint les lignes.')); }
-   if (cap){ L.push(say(cap,'Attendez-moi ! Attendez !','peur')); L.push(narr(`${NOMS[cap]} est capturé${cap==='serena'||cap==='varenko'?'e':''}.`)); if (C.captive && C.captive!==cap && C.st[C.captive]==='captif'){ const o=C.captive; C.st[o]='abandonne'; L.push(narr(o==='pip'?'Une lettre arrive d\'Aldaria : Pip est mort en captivité.':`Personne n'est venu chercher ${NOMS[o]}. On ne le reverra plus.`)); } C.st[cap]='captif'; C.captive=cap; C.captiveSince=0; }
+   if (cap){ L.push(say(cap,'Attendez-moi ! Attendez !','peur')); L.push(narr(`${NOMS[cap]} est capturé${cap==='serena'||cap==='varenko'?'e':''}.`)); if (C.captive && C.captive!==cap && C.st[C.captive]==='captif'){ const o=C.captive; C.st[o]='abandonne'; L.push(narr(o==='pip'?'Une lettre arrive d\'Aldaria : Pip est mort en captivité.':`Personne n'est venu chercher ${NOMS[o]}. On ne le reverra plus.`)); } C.st[cap]='captif'; C.captive=cap; C.captiveSince=0; loy(cap,-10); }
    await playLines(L); },
  M19A: async()=>{ await choose('Réfugiés dans les ruines','Des réfugiés d\'Aldaria se cachent dans les ruines de Ferrand.',[
    ['Les nourrir (−1 500 Noyaux)',()=>{ brut(-3); C.f.bonusFonds=-1500; resp('brune',1); }],
    ['Les chasser',()=>{ brut(3); }]],'kessler'); },
  M20: async()=>{ const g=C.captive; if (!g) return; C.captive=null; const l=C.loy[g];
-   if (l>=40){ C.st[g]='ok'; loy(g,10); C.f.infoDefenses=true; await playLines([say(g,'Je suis revenu. Et j\'ai vu leurs défenses.','joie')]); }
+   if (l>=40){ C.st[g]='ok'; if (C.captiveSince<=2) loy(g,10); C.f.infoDefenses=true; await playLines([say(g,'Je suis revenu. Et j\'ai vu leurs défenses.','joie')]); }
    else { C.st[g]='traitre'; await playLines([say(g,'Ici, au moins, personne ne me ment.','colere'), narr(`${NOMS[g]} rejoint Aldaria.`)]); } },
  M21A: async()=>{ if (C.f.tobias==='epargne' && conf('serena')){ C.f.entente=true; await playScene('M21A','apres'); } },
  M21: async()=>{ await playScene('ORDRE');
@@ -225,7 +225,7 @@ async function advance(){
 async function missionWon(id){
   C.done.push(id); C.cur=null; C.mid=null;
   const g=oGenFor(id).replace('pipE','pip').replace('corwinO','corwin'); if (C.loy[g]!=null) loy(g,g==='corwin'?5:2);
-  if (C.captive && !/^M(10|20)$/.test(id)){ C.captiveSince++; if (C.captiveSince>2) loy(C.captive,-5); } // au-delà du délai : −5 par mission
+  if (C.captive && !/^M(10|20)$/.test(id)){ C.captiveSince++; if (C.captiveSince>2) loy(C.captive,-10); } // libération possible mais pas faite : −10 par mission
   if (id==='M6' && G && G.why==='qg' && G.day<12) C.f.forgeRapide=true;
   if (/^M7/.test(id) && G && G.msgKilled) gainRev('R07');
   if (id==='M8' && G){ C.f.terreBrulee=G.burned; C.f.evacM8=G.evac; C.f.entBrule=!!G.entBurned; }

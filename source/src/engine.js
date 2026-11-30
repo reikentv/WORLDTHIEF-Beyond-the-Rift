@@ -45,6 +45,9 @@ const isIndirect = u => U(u).rng[0]>1;
 const isMachine = u => !['inf','infl'].includes(U(u).fam);
 function nearFaille(x,y,r=3){ return G.faille.some(([a,b])=>dist(a,b,x,y)<=r); }
 function genOf(side){ const g=G.gen[side]; return TRAITRE[g]||g; }
+// général dont le passif s'applique (traîtres et Corwin rallié gardent le leur)
+function pasOf(side){ const g=genOf(side); return g==='corwinO'?'corwin':g; }
+const movedU = u => (u.mvUsed||0)>0 || (u.ox!=null && (u.x!==u.ox || u.y!==u.oy));
 function pw(side, k){ return G.power[side] && genOf(side)===k ? G.power[side] : null; } // 'p' | 'g' | null
 
 // ---------- déplacement ----------
@@ -108,6 +111,11 @@ function visibleSet(side){
       V.add(x+','+y); } }
   if (!blind){ for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.own[y][x]===side) V.add(x+','+y);
     for (const z of G.eff.reveal) if (z.side===side) for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (dist(x,y,z.x,z.y)<=z.r) V.add(x+','+y); }
+  // Veyne : dans le brouillard, ses unités ne sont vues qu'au contact (sauf zones révélées)
+  const foe=side==='O'?'A':'O';
+  if (pasOf(foe)==='veyne') for (const u of G.units) if (u.side===foe && V.has(u.x+','+u.y)
+      && !G.units.some(o=>o.side===side && dist(o.x,o.y,u.x,u.y)<=1)
+      && !G.eff.reveal.some(z=>z.side===side && dist(u.x,u.y,z.x,z.y)<=z.r)) V.delete(u.x+','+u.y);
   for (const f of G.eff.fil) if (f.side===side){ const t=G.units.find(o=>o.id===f.id); if (t) V.add(t.x+','+t.y); }
   return V;
 }
@@ -128,13 +136,19 @@ function atkMod(att, def){
   if (pw(s,'pipE')==='g' && U(att).fam==='inf') m+=.3;
   if (G.eff.prime && G.eff.prime.side===s && G.eff.prime.id===def.id) m+=.4;
   const g=pw(s,'gaspard'); if (g && U(att).cav) m += g==='g'?.3:.2;
+  // passifs
+  const P=pasOf(s);
+  if (P==='kessler' && s===G.turn && movedU(att)) m+=.1;
+  if (P==='veyne' && !G.fog && isIndirect(att)) m+=.1;
+  if (P==='gaspard' && U(att).cav) m+=.1;
   return m;
 }
 function defMod(def){
   const s=def.side; let f=1;
   if (pw(s,'brune')==='g') f*=.8;
   if (pw(s,'varenko')==='g' && hasAdjAlly(def)) f*=.7;
-  if (G.gen[s]==='pipE' && U(def).fam==='inf') f*=.9;
+  if (pasOf(s)==='pipE' && U(def).fam==='inf') f*=.9;
+  if (pasOf(s)==='varenko' && hasAdjAlly(def)) f*=.9;
   if (pw(s,'pipE')==='g' && U(def).fam==='inf') f*=.8;
   return f;
 }
@@ -165,8 +179,13 @@ function calcDmg(att, attHp, def, defHp, luck){
   return Math.max(0, Math.floor(raw*m));
 }
 function canCounter(att, def, ax, ay){
-  if (isIndirect(def) || U(def).rng[1]===0) return false;
-  if (dist(ax,ay,def.x,def.y)!==1) return false;
+  if (U(def).rng[1]===0) return false;
+  const d=dist(ax,ay,def.x,def.y);
+  if (d===1){ if (isIndirect(def)) return false; }
+  else { // tir à distance contre une unité à distance : elle riposte si le tireur est dans sa portée
+    if (!isIndirect(att) || !isIndirect(def)) return false;
+    const [a,b]=U(def).rng; if (d<a || d>b) return false;
+    if (smoked(att)) return false; }
   if (pw(att.side,'gaspard')==='g' && U(att).cav) return false;
   return canHit(def,att);
 }
@@ -213,6 +232,7 @@ function kill(u, by){
   G.stats[by.side]++;
   if (by){ const s=by.side;
     if (pw(s,'corwin')==='p') G.funds[s]+=Math.round(U(u).cost*.5);
+    if (pasOf(s)==='corwin') G.funds[s]+=Math.round(U(u).cost*.1/100)*100;
     if (G.eff.prime && G.eff.prime.id===u.id && G.eff.prime.side===s){ G.funds[s]+=Math.round(U(u).cost*.75); G.eff.prime=null; }
     G.lastKilled[s] = {key:U(u).key, x:u.x, y:u.y};
     if (pw(s,'kessler')==='g' && !by.extra && G.units.includes(by)) by.rejoue = true; }
@@ -265,15 +285,15 @@ function startTurn(side){
   G.funds[side]+=inc;
   if (side==='A' && G.obj.waves && G.obj.waves.includes(G.day)) reinforce();
   for (const u of G.units) if (u.side===side){
-    u.done=false; u.extra=false; u.rejoue=false; u.panne=false; u.mvUsed=0; u.atk2=false; u.atkN=0;
+    u.done=false; u.extra=false; u.rejoue=false; u.panne=false; u.mvUsed=0; u.atk2=false; u.atkN=0; u.ox=u.x; u.oy=u.y;
     for (const c of (u.cargo||[])){ c.boardedNow=false; c.done=false; c.mvUsed=0; }
     const t=G.map[u.y][u.x], d=U(u);
     if (TINFO[t].prop && G.own[u.y][u.x]===side && u.hp<100 && (d.mt!=='air'||t==='base') && (!d.naval||t==='port')){
-      const heal=Math.min(G.gen[side]==='brune'?30:20, 100-u.hp), cost=Math.ceil(d.cost*heal/100);
-      if (G.funds[side]>=cost){ u.hp+=heal; G.funds[side]-=cost; } }
+      u.hp+=Math.min(pasOf(side)==='brune'?30:20, 100-u.hp); } // réparation gratuite
+    else if (pasOf(side)==='serena' && isMachine(u) && u.hp<100) u.hp=Math.min(100,u.hp+10); // Séréna : machines hors bâtiment +1 PV
     if (d.rep) for (const o of G.units) if (o.side===side && o!==u && dist(o.x,o.y,u.x,u.y)===1) o.hp=Math.min(100,o.hp+d.rep*10);
     // pannes des copies
-    if (d.copie){ if (u.noPanne>0) u.noPanne--; else if (Math.random() < ((nearFaille(u.x,u.y,4)||G.obj.p1)?.3:.1)){ u.panne=true; u.done=true; logMsg(`${d.n} tombe en panne ce tour.`, side); if (typeof barkPanne==='function') barkPanne(); } }
+    if (d.copie){ if (u.noPanne>0) u.noPanne--; else if (Math.random() < ((nearFaille(u.x,u.y,4)||G.obj.p1)?.3:(pasOf(side)==='tobias'?.05:.1))){ u.panne=true; u.done=true; logMsg(`${d.n} tombe en panne ce tour.`, side); if (typeof barkPanne==='function') barkPanne(); } }
   }
 }
 function endTurn(){
