@@ -7,7 +7,7 @@
 const GUIDE_FREE = ['#itut','#scene','#mres','#mchoice','#powerfx','#combatfx','#bubble','#bopt','#bquit','#mopt','#mquit','#mkeys','#bcheat','#mcheat','#mend'];
 const gStep = () => IT.k && ITUT[IT.k] ? ITUT[IT.k][IT.i] : null;
 const gActive = () => !!(gStep() && G && !G.over);
-const gArr = v => v==null ? [] : Array.isArray(v) ? v : [v];
+const gArr = v => { if (typeof v==='function'){ try{ v=v(); }catch(e){ v=null; } } return v==null ? [] : Array.isArray(v) ? v : [v]; };
 const gTiles = f => { try{ return f ? (f()||[]) : []; }catch(e){ return []; } };
 function guideTileOK(x,y){ const s=gStep(); if (!gActive()) return true;
   if (st.mode==='pick' && s.pick) return true;
@@ -38,6 +38,9 @@ document.addEventListener('keydown', e=>{ if (!gActive() || $('scene').classList
 // survol d'un élément de l'interface
 document.addEventListener('mouseover', e=>{ const s=gStep(); if (s && s.hoverEl && e.target.closest && e.target.closest('#'+s.hoverEl)) IT.hovEl=s.hoverEl; });
 // affichage : mise en place de l'étape, cibles en surbrillance
+// texte qui change avec la situation (étapes sur plusieurs tours)
+setInterval(()=>{ const s=gStep(); if (!s || typeof s.t!=='function') return; const b=$('itut'); let t=''; try{ t=s.t(); }catch(e){} if (b.querySelector('.txt').textContent!==t) b.querySelector('.txt').textContent=t;
+  const want=gArr(s.el); document.querySelectorAll('.blinkT').forEach(x=>{ if (!want.includes(x.id)) x.classList.remove('blinkT'); }); for (const id of want) if ($(id)) $(id).classList.add('blinkT'); }, 250);
 const _itShowG = itShow;
 itShow = function(){ const s=gStep(); if (s && s.setup && !s._set){ s._set=1; try{ s.setup(); }catch(e){ console.error(e); } }
   IT.hovEl=null; _itShowG();
@@ -60,14 +63,51 @@ const gFind = (pred) => { for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (pr
 const gAll = (pred) => { const o=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (pred(G.map[y][x],x,y)) o.push([x,y]); return o; };
 const gGone = id => { const u=gU(id); return !u || u.done; };
 
-// ======================= PROLOGUE 1 — les bases (Kessler) =======================
-// préparation : on désigne chaque unité, on rapproche un émeutier pour pouvoir l'attaquer dès le jour 1
+// ======================= PROLOGUE 1 — les bases (Kessler), sur plusieurs tours =======================
 function guideP1Setup(){ const O=G.units.filter(u=>u.side==='O'); const inf=O.filter(u=>U(u).fam==='inf');
   const by=(x,y)=>O.find(u=>u.x===x&&u.y===y);
-  IT.p1={ u1:(by(16,5)||inf[0]).id, u2:(by(15,5)||inf[1]).id, u3:(by(16,4)||inf[2]).id, ul:(O.find(u=>U(u).fam==='infl')||{}).id, ue:(O.find(u=>U(u).fam==='ecl')||{}).id };
-  const e=G.units.find(u=>u.side==='A'&&U(u).fam==='inf'); if (e && !unitAt(12,6)){ e.x=12; e.y=6; IT.p1.en=e.id; } else IT.p1.en=e&&e.id;
+  IT.p1={ u1:(by(16,5)||inf[0]).id, u2:(by(15,5)||inf[1]).id, u3:(by(16,4)||inf[2]).id, ul:(O.find(u=>U(u).fam==='infl')||{}).id };
   IT.nO=O.length; }
 const P=()=>IT.p1||{};
+// émeutier le plus proche (pour le survol)
+const gNearEnemy = () => { const o=G.units.filter(u=>u.side==='A'); o.sort((a,b)=>a.x-b.x); return o.length?o[o.length-1]:null; };
+// grenier neutre le plus proche de l'infanterie désignée
+const gGrenier = () => { const u=gU(P().u3); if (!u) return null; let b=null; for (const [x,y] of gAll((t,x,y)=>t==='ville'&&G.own[y][x]!=='O')){ const d=dist(x,y,u.x,u.y); if (!b||d<b.d) b={x,y,d}; } return b; };
+// case atteignable la plus proche d'une cible
+const gToward = (u,tx,ty) => { const R=reach(u); let b=null; for (const k in R){ const r=R[k]; if (!r.end||r.load||(unitAt(r.x,r.y)&&unitAt(r.x,r.y)!==u)) continue; const d=dist(r.x,r.y,tx,ty)*10+r.c*.1; if (!b||d<b.d) b={x:r.x,y:r.y,d}; } return b?[[b.x,b.y]]:[]; };
+// une attaque possible pour une unité libre : {u, spot, e}
+function gAttackPlan(){ const V=visibleSet('O');
+  for (const u of G.units.filter(u=>u.side==='O'&&!u.done&&U(u).rng[1]>0&&u.id!==P().u3)){ const R=reach(u);
+    for (const e of G.units.filter(e=>e.side==='A'&&V.has(e.x+','+e.y))){
+      if (targetsFrom(u,u.x,u.y,(u.mvUsed||0)>0).includes(e)) return {u:u.id,spot:[u.x,u.y],e:e.id};
+      if (U(u).rng[0]>1) continue;
+      for (const k in R){ const r=R[k]; if (!r.end||r.load||unitAt(r.x,r.y)) continue; if (targetsFrom(u,r.x,r.y,true).includes(e)) return {u:u.id,spot:[r.x,r.y],e:e.id}; } } }
+  return null; }
+// étape « en plusieurs tours » : capture du grenier
+const capStep = {w:'kessler',e:'determination',
+  t:()=>{ const u=gU(P().u3), g=gGrenier(); if (!u||!g) return "Termine ton tour."; if (u.done) return "Termine ton tour : ton infanterie continuera vers le grenier au prochain.";
+    if (st.mode==='action' && st.sel===u) return u.x===g.x&&u.y===g.y ? "Choisis « Capturer » : deux tours dessus et il est à nous." : "Choisis « Terminer » : elle repartira au prochain tour.";
+    if (st.sel===u && st.mode==='move') return u.x===g.x&&u.y===g.y ? "Reclique sur elle pour ouvrir son menu." : "Avance-la vers le grenier en surbrillance.";
+    return "Clique sur ton infanterie : on va prendre le grenier neutre."; },
+  click:()=>{ const u=gU(P().u3), g=gGrenier(); if (!u||!g||u.done) return []; if (st.sel===u && st.mode==='move') return (u.x===g.x&&u.y===g.y)?[[u.x,u.y]]:gToward(u,g.x,g.y); return st.mode==='idle'?[[u.x,u.y]]:[]; },
+  hover:()=>{ const g=gGrenier(); return g?[[g.x,g.y]]:[]; },
+  menu:()=>{ const u=gU(P().u3), g=gGrenier(); return u&&g&&u.x===g.x&&u.y===g.y?['Capturer']:['Terminer']; },
+  el:()=>{ const u=gU(P().u3); return !u||u.done?['bend']:[]; }, keys:()=>{ const u=gU(P().u3); return !u||u.done?['finTour']:[]; },
+  setup:()=>{ IT.endOK=true; },
+  done:()=>Object.values(G.capt).some(c=>(gU(c.id)||{}).side==='O'), skipIf:()=>!gU(P().u3)||!gGrenier()};
+// étape « en plusieurs tours » : attaquer quand un émeutier est à portée
+const atkStep = {w:'kessler',e:'colere',
+  t:()=>{ if (st.mode==='target') return "Clique sur l'émeutier en surbrillance pour frapper. La bulle annonce les dégâts et la riposte.";
+    if (st.mode==='action') return "Choisis « Attaquer ».";
+    const p=IT.atk; if (!p) return "Aucun émeutier à portée : termine ton tour, ils approchent.";
+    if (st.sel && st.sel.id===p.u && st.mode==='move') return "Clique sur la case en surbrillance, à côté de l'émeutier.";
+    return "Un émeutier est à portée : clique sur l'unité en surbrillance."; },
+  click:()=>{ const p=IT.atk; if (!p) return []; const u=gU(p.u), e=gU(p.e); if (!u||!e) return [];
+    if (st.mode==='target') return [[e.x,e.y]]; if (st.sel===u && st.mode==='move') return [p.spot]; return st.mode==='idle'?[[u.x,u.y]]:[]; },
+  menu:['Attaquer'], el:()=>IT.atk?[]:['bend'], keys:()=>IT.atk?[]:['finTour'],
+  done:()=>G.units.some(u=>u.side==='O'&&(u.atkN||0)>0) || (IT.atkDone===true), skipIf:()=>!G.units.some(u=>u.side==='A')};
+setInterval(()=>{ if (IT.k!=='intro' || gStep()!==atkStep || !G || G.over) return;
+  if (st.mode==='idle' && G.turn==='O'){ const p=IT.atk; if (!p || !gU(p.u) || !gU(p.e) || gU(p.u).done) IT.atk=gAttackPlan(); } }, 300);
 ITUT.intro=[
   {w:'kessler',e:'joie',t:"Clique sur l'infanterie en surbrillance.",setup:guideP1Setup,click:()=>gAt(P().u1),done:()=>st.sel&&st.sel.id===P().u1&&st.mode==='move'},
   {w:'kessler',e:'determination',t:"Clique sur la case en surbrillance : elle y va.",click:()=>[[14,5]],done:()=>{ const u=gU(P().u1); return u&&u.x===14&&u.y===5&&st.mode==='action'; }},
@@ -78,22 +118,16 @@ ITUT.intro=[
   {w:'kessler',e:'joie',t:"Reprends-la : clique dessus.",click:()=>gAt(P().u2),done:()=>st.sel&&st.sel.id===P().u2&&st.mode==='move'},
   {w:'kessler',e:'determination',t:"Avance-la encore d'une case avec ses PM restants.",click:()=>[[14,6]],done:()=>{ const u=gU(P().u2); return u&&u.x===14&&u.y===6&&st.mode==='action'; }},
   {w:'kessler',e:'neutre',t:"Choisis « Terminer ».",menu:['Terminer'],done:()=>gGone(P().u2)},
-  {w:'kessler',e:'moqueur',t:"Survole l'émeutier en surbrillance : en rouge, ce qu'il peut atteindre.",hover:()=>gAt(P().en),done:gHov(()=>gAt(P().en)),skipIf:()=>!gU(P().en)},
+  {w:'kessler',e:'moqueur',t:"Survole l'émeutier en surbrillance : en rouge, ce qu'il peut atteindre.",hover:()=>{ const e=gNearEnemy(); return e?[[e.x,e.y]]:[]; },done:gHov(()=>{ const e=gNearEnemy(); return e?[[e.x,e.y]]:[]; })},
   {w:'kessler',e:'neutre',t:"Clique sur ton infanterie lourde.",click:()=>gAt(P().ul),done:()=>st.sel&&st.sel.id===P().ul&&st.mode==='move',skipIf:()=>!gU(P().ul)},
   {w:'kessler',e:'determination',t:"Mets-la dans la forêt : elle y est mieux protégée, et cachée dans le brouillard.",click:()=>[[17,7]],done:()=>{ const u=gU(P().ul); return u&&u.x===17&&u.y===7&&st.mode==='action'; },skipIf:()=>!gU(P().ul)},
   {w:'kessler',e:'neutre',t:"Choisis « Terminer ».",menu:['Terminer'],done:()=>gGone(P().ul)},
   {w:'kessler',e:'neutre',t:"Survole la montagne : à pied seulement, +1 vision et +1 portée, mais −1 PM pour en redescendre.",hover:()=>[[17,0]],done:gHov(()=>[[17,0]])},
-  {w:'kessler',e:'joie',t:"Clique sur ta troisième infanterie.",click:()=>gAt(P().u3),done:()=>st.sel&&st.sel.id===P().u3&&st.mode==='move',skipIf:()=>!gU(P().u3)},
-  {w:'kessler',e:'determination',t:"Envoie-la sur le grenier neutre.",click:()=>[[13,4]],done:()=>{ const u=gU(P().u3); return u&&u.x===13&&u.y===4&&st.mode==='action'; },skipIf:()=>!gU(P().u3)},
-  {w:'kessler',e:'joie',t:"Choisis « Capturer » : deux tours dessus et il est à nous.",menu:['Capturer'],done:()=>Object.values(G.capt).some(c=>c.side==='O'||(gU(c.id)||{}).side==='O')||gGone(P().u3)},
-  {w:'kessler',e:'joie',t:"Clique sur ta caserne, puis choisis une unité à produire.",click:()=>gAll((t,x,y)=>BUILDS[t]&&G.own[y][x]==='O'&&!unitAt(x,y)),prod:1,setup:()=>{ IT.nO=G.units.filter(u=>u.side==='O').length; },done:()=>G.units.filter(u=>u.side==='O').length>IT.nO},
-  {w:'kessler',e:'colere',t:"Clique sur ta moto.",click:()=>gAt(P().ue),done:()=>st.sel&&st.sel.id===P().ue&&st.mode==='move',skipIf:()=>!gU(P().ue)||!gU(P().en)},
-  {w:'kessler',e:'determination',t:"Amène-la à côté de l'émeutier. La bulle annonce les dégâts et la riposte.",click:()=>[[13,6]],done:()=>{ const u=gU(P().ue); return u&&u.x===13&&u.y===6&&st.mode==='action'; },skipIf:()=>!gU(P().ue)||!gU(P().en)},
-  {w:'kessler',e:'colere',t:"Choisis « Attaquer ».",menu:['Attaquer'],done:()=>st.mode==='target'||gGone(P().ue),skipIf:()=>!gU(P().en)},
-  {w:'kessler',e:'colere',t:"Clique sur l'émeutier pour frapper.",click:()=>gAt(P().en),done:()=>gGone(P().ue)||!gU(P().en),skipIf:()=>!gU(P().en)&&st.mode!=='target'},
-  {w:'kessler',e:'neutre',t:"Termine ton tour : bouton « Fin du tour » ou Espace.",el:'bend',keys:['finTour'],setup:()=>{ IT.endOK=true; },done:()=>G.day>=2},
-  {w:'kessler',e:'joie',t:"La capture se termine au prochain tour. À toi : reprends les greniers ou disperse la foule.",done:()=>IT.tick>12}];
-
+  {w:'kessler',e:'joie',t:"Clique sur ta caserne, puis choisis une unité à produire.",click:()=>gAll((t,x,y)=>BUILDS[t]&&G.own[y][x]==='O'&&!unitAt(x,y)),prod:1,setup:()=>{ IT.nO=G.units.filter(u=>u.side==='O').length; },done:()=>G.units.filter(u=>u.side==='O').length>IT.nO,skipIf:()=>!gAll((t,x,y)=>BUILDS[t]&&G.own[y][x]==='O'&&!unitAt(x,y)).length},
+  capStep,
+  atkStep,
+  {w:'kessler',e:'neutre',t:"Termine ton tour : bouton « Fin du tour » ou Espace.",el:'bend',keys:['finTour'],setup:()=>{ IT.d0=G.day; },done:()=>G.day>IT.d0&&G.turn==='O'},
+  {w:'kessler',e:'joie',t:"À toi maintenant : reprends les greniers ou disperse la foule.",done:()=>IT.tick>10}];
 // ======================= PROLOGUE 2 — le combat (Pip) =======================
 ITUT.p2=[
   {w:'pip',e:'peur',t:"Les chariots avancent seuls vers le poste. Survole-en un : il faut les protéger.",hover:()=>G.units.filter(u=>u.escort).map(u=>[u.x,u.y]),done:gHov(()=>G.units.filter(u=>u.escort).map(u=>[u.x,u.y]))},
@@ -192,3 +226,7 @@ loadC = (old => function(n){ const r=old(n); if (r && C){
   return r; })(loadC);
 // reprise en pleine mission : aucun tutoriel guidé ne redémarre au milieu
 resumeMid = (old => function(){ IT.k=null; IT.q=[]; $('itut').classList.remove('on'); IT.endOK=true; return old(); })(resumeMid);
+
+// prologue passé (après une première campagne) : ce qu'il enseigne est considéré comme vu
+const G_PRO_LEARNT = ['bases','jauge','i_jauge','i_table','brouillard','naval','i_naval','i_air','aerien','i_intro','i_p2','i_p3','i_transport'];
+setInterval(()=>{ if (C && C.f && C.f.proPasse && !C.f.proLearnt){ C.f.proLearnt=true; G_PRO_LEARNT.forEach(k=>TSEEN[k]=1); try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){} } }, 1000);

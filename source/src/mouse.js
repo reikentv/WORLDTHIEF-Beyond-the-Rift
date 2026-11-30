@@ -47,8 +47,8 @@ computeMarks = function(){ _computeMarks();
   const key=u.id+':'+u.x+','+u.y+':'+G.day+G.turn+':'+(u.mvUsed||0)+':'+G.units.length;
   if (rangeCache.key!==key){ const R=reach(u), m=[], hit={}; const mine=u.side==='O';
     for (const k in R) if (R[k].end) m.push([k, mine?'rgba(90,160,255,.28)':'rgba(255,170,90,.26)']);
-    const [a,b]=U(u).rng;
-    if (b>0){ const from = isIndirect(u) ? [[u.x,u.y]] : Object.values(R).filter(r=>r.end).map(r=>[r.x,r.y]);
+    const ranged=U(u).rng[1]>1; const [a,b]=ranged?rngAt(u,u.x,u.y):U(u).rng;
+    if (b>0){ const from = ranged ? [[u.x,u.y]] : Object.values(R).filter(r=>r.end).map(r=>[r.x,r.y]);
       for (const [fx,fy] of from) for (let y=fy-b;y<=fy+b;y++) for (let x=fx-b;x<=fx+b;x++){ const d=dist(x,y,fx,fy); if (inMap(x,y) && d>=a && d<=b && !(R[x+','+y]&&R[x+','+y].end)) hit[x+','+y]=1; } }
     for (const k in hit) m.push([k,'rgba(255,60,60,.22)']);
     rangeCache={key,m}; }

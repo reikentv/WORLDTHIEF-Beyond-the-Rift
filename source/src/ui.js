@@ -37,7 +37,8 @@ function computeMarks(){
   if (u && st.mode==='move' && st.R){
     for (const k in st.R){ const r=st.R[k]; if (r.end) m.push([k, r.load?'rgba(240,200,80,.5)':'rgba(90,160,255,.45)']); }
     const hit={};
-    if (isIndirect(u)){ const [a,b]=rngAt(u,u.x,u.y); for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ const d=dist(x,y,u.x,u.y); if (d>=a&&d<=b) hit[x+','+y]=1; } }
+    // unités à distance (anti-aérien compris) : portée depuis leur position actuelle seulement
+    if (U(u).rng[1]>1){ const [a,b]=rngAt(u,u.x,u.y); for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ const d=dist(x,y,u.x,u.y); if (d>=a&&d<=b) hit[x+','+y]=1; } }
     else if (U(u).rng[1]>0) for (const k in st.R){ const r=st.R[k]; if (!r.end) continue; for (let y=r.y-U(u).rng[1]; y<=r.y+U(u).rng[1]; y++) for (let x=r.x-U(u).rng[1]; x<=r.x+U(u).rng[1]; x++) if (inMap(x,y)&&!st.R[x+','+y]&&dist(x,y,r.x,r.y)<=U(u).rng[1]) hit[x+','+y]=1; }
     for (const k in hit) m.push([k,'rgba(255,60,60,.28)']);
   }

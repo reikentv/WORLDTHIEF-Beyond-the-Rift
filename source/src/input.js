@@ -65,24 +65,37 @@ document.addEventListener('keydown', e=>{
   if (doAction(a)){ e.preventDefault(); e.stopPropagation(); }
 }, true);
 // manette : on lit les boutons à chaque image
-const PAD={prev:[], t:0, rep:{}};
-(function padLoop(){
-  const gps=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[]; const gp=gps[0];
-  if (gp){ const now=performance.now(); const pressed=gp.buttons.map(b=>b.pressed||b.value>.5);
-    // stick gauche = croix
-    const ax=gp.axes[0]||0, ay=gp.axes[1]||0; if (ay<-.6) pressed[12]=true; if (ay>.6) pressed[13]=true; if (ax<-.6) pressed[14]=true; if (ax>.6) pressed[15]=true;
+const PAD={prev:[], t:0, rep:{}, idx:null};
+// lecture d'une manette : disposition standard, ou XInput « brute » (croix sur les axes / hat)
+function padState(gp){
+  const pressed=gp.buttons.map(b=>!!(b && (b.pressed || b.value>.5)));
+  while (pressed.length<16) pressed.push(false);
+  const ax=gp.axes[0]||0, ay=gp.axes[1]||0;
+  if (ay<-.6) pressed[12]=true; if (ay>.6) pressed[13]=true; if (ax<-.6) pressed[14]=true; if (ax>.6) pressed[15]=true;
+  if (gp.mapping!=='standard'){
+    // croix rapportée comme un « hat » sur un axe (valeurs -1 … 1 par huitièmes) : axes 9 ou 6/7 selon les pilotes
+    const hat=gp.axes[9]; if (hat!=null && hat>=-1.01 && hat<=1.01 && Math.abs(hat)<1.5 && Math.abs(hat-3.28)>.1){
+      const v=Math.round((hat+1)*3.5); // 0 = haut, 2 = droite, 4 = bas, 6 = gauche
+      if (hat<=1 && hat>=-1){ if ([7,0,1].includes(v)) pressed[12]=true; if ([3,4,5].includes(v)) pressed[13]=true; if ([5,6,7].includes(v)) pressed[14]=true; if ([1,2,3].includes(v)) pressed[15]=true; } }
+    const dx=gp.axes[6], dy=gp.axes[7]; if (dx!=null&&dy!=null&&gp.axes.length<=8){ if (dy<-.5) pressed[12]=true; if (dy>.5) pressed[13]=true; if (dx<-.5) pressed[14]=true; if (dx>.5) pressed[15]=true; } }
+  return pressed; }
+const padNow = () => { const gps=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[]; return gps.find(g=>g.index===PAD.idx) || gps.find(g=>g.connected) || gps[0] || null; };
+// boucle incassable : la suivante est programmée avant tout, une erreur ne l'arrête jamais
+(function padLoop(){ requestAnimationFrame(padLoop);
+  try{ const gp=padNow();
+  if (gp){ const now=performance.now(); const pressed=padState(gp); PAD.last={gp,pressed};
     if (REBIND.on && REBIND.pad){ const i=pressed.findIndex((p,k)=>p&&!PAD.prev[k]); if (i>=0) rebindDone(i); }
-    else pressed.forEach((p,i)=>{ const a=Object.keys(OPT.pad).find(k=>OPT.pad[k]===i); if (!a) return;
+    else pressed.forEach((p,i)=>{ const a=Object.keys(OPT.pad).find(k=>+OPT.pad[k]===i); if (!a) return;
       const first=p && !PAD.prev[i], held=p && PAD.prev[i] && ['haut','bas','gauche','droite'].includes(a) && now-(PAD.rep[i]||0)>140;
-      if (first){ PAD.rep[i]=now+180; doAction(a); } else if (held){ PAD.rep[i]=now; doAction(a); } });
+      try{ if (first){ PAD.rep[i]=now+180; doAction(a); } else if (held){ PAD.rep[i]=now; doAction(a); } }catch(e){ console.error(e); } });
     // écran de carte : gâchettes pour le zoom, stick droit pour déplacer la carte
     if (typeof WM!=='undefined' && $('mhq').classList.contains('on') && !WM.anim){ const lt=gp.buttons[6]&&gp.buttons[6].value, rt=gp.buttons[7]&&gp.buttons[7].value;
       if (lt>.3) WM.view.z/=1+.03*lt; if (rt>.3) WM.view.z*=1+.03*rt;
       const rx=gp.axes[2]||0, ry=gp.axes[3]||0; if (Math.abs(rx)>.2) WM.view.cx+=rx*12/WM.view.z; if (Math.abs(ry)>.2) WM.view.cy+=ry*12/WM.view.z;
       if (lt>.3||rt>.3||Math.abs(rx)>.2||Math.abs(ry)>.2) clampView(WM.view,wmArc()); }
     PAD.prev=pressed; }
-  requestAnimationFrame(padLoop); })();
-window.addEventListener('gamepadconnected', e=>{ if (typeof toast==='function') toast('Manette connectée : '+(e.gamepad.id||'').split('(')[0]); });
+  }catch(e){ if (!padLoop.err){ padLoop.err=1; console.error(e); } } })();
+window.addEventListener('gamepadconnected', e=>{ PAD.idx=e.gamepad.index; if (typeof toast==='function') toast('Manette connectée : '+(e.gamepad.id||'').split('(')[0]); });
 // ---------- onglet Touches ----------
 const REBIND={on:false,act:null,pad:false};
 function openKeys(){ const b=$('mkeysL'); b.innerHTML='';
@@ -95,8 +108,14 @@ function rebindDone(v){ const a=REBIND.act; if (REBIND.pad){ for (const k in OPT
   REBIND.on=false; saveOpt(); openKeys(); }
 document.addEventListener('keydown', e=>{ if (!REBIND.on || REBIND.pad) return; e.preventDefault(); e.stopPropagation(); if (e.key==='Escape' && false) return; rebindDone(e.key); }, true);
 (()=>{ const m=document.createElement('div'); m.className='modal'; m.id='mkeys'; m.style.zIndex=27;
-  m.innerHTML='<div class="box" style="width:560px"><h2>Touches</h2><div class="krow small"><span>Action</span><span>Clavier</span><span>Manette</span></div><div id="mkeysL"></div><p style="display:flex;justify-content:space-between;margin:12px 0 0"><button id="mkeysR">Rétablir par défaut</button><button id="mkeysOk">OK</button></p></div>';
+  m.innerHTML='<div class="box" style="width:560px"><h2>Touches</h2><div id="padTest" class="small" style="background:#0006;border-radius:6px;padding:6px 8px;margin-bottom:8px;font-family:monospace">Manette : aucune</div><div class="krow small"><span>Action</span><span>Clavier</span><span>Manette</span></div><div id="mkeysL"></div><p style="display:flex;justify-content:space-between;margin:12px 0 0"><button id="mkeysR">Rétablir par défaut</button><button id="mkeysOk">OK</button></p></div>';
   document.body.appendChild(m);
   $('mkeysOk').onclick=()=>{ REBIND.on=false; hide('mkeys'); };
   $('mkeysR').onclick=()=>{ OPT.keys=Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]])); OPT.pad=Object.fromEntries(ACTIONS.map(a=>[a[0],a[3]])); saveOpt(); openKeys(); };
   const b=document.createElement('button'); b.textContent='Touches'; b.onclick=openKeys; $('ofull').parentElement.insertBefore(b,$('ofull')); })();
+
+// testeur de manette en direct (Options > Touches)
+setInterval(()=>{ const el=$('padTest'); if (!el || !$('mkeys').classList.contains('on')) return; const gp=padNow();
+  if (!gp){ el.textContent='Manette : aucune détectée (appuie sur un bouton de la manette)'; return; }
+  const p=padState(gp); const on=p.map((v,i)=>v?(PADN[i]||('#'+i)):null).filter(Boolean);
+  el.innerHTML=`Manette : ${gp.id.split('(')[0]} · disposition ${gp.mapping||'non standard'} · ${gp.buttons.length} boutons, ${gp.axes.length} axes<br>Boutons : ${on.join(', ')||'—'}<br>Sticks : ${gp.axes.map(a=>a.toFixed(1)).join(' ')}`; }, 100);

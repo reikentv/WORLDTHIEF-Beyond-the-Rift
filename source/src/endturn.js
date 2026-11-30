@@ -32,7 +32,8 @@ async function requestEndTurn(){
   if (!G || G.over || st.busy || G.turn!=='O' || anyModal()) return;
   if (typeof itBlocksEnd==='function' && itBlocksEnd()){ sfx('clic'); const b=$('itut'); b.classList.remove('shakeT'); void b.offsetWidth; b.classList.add('shakeT'); return; }
   const ti=turnIndex();
-  if (st.warned!==ti){ const idle=idleUnits(); if (idle.length){ st.warned=ti; st.blink=idle.map(u=>u.id); await warnAnim(idle.length); return; } }
+  // pas d'avertissement pendant un tutoriel guidé
+  if (st.warned!==ti && !(typeof IT!=='undefined' && IT.k)){ const idle=idleUnits(); if (idle.length){ st.warned=ti; st.blink=idle.map(u=>u.id); await warnAnim(idle.length); return; } }
   st.blink=null; st.warned=null; _bend();
 }
 

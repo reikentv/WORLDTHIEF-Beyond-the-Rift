@@ -3,8 +3,8 @@
 const ITUT = {
   jauge:[
     {w:'@gen',e:'neutre',t:"La jauge est à moitié. Elle se trouve sous le portrait du général.",el:'meterO',done:()=>IT.tick>6},
-    {w:'@gen',e:'determination',t:"Clique sur « Petit » pour lancer le petit pouvoir. Pleine, elle débloquera le grand.",el:'bp',done:()=>!!G.power.O},
-    {w:'@gen',e:'neutre',t:"Voilà. Le petit pouvoir prend la moitié de la barre (un peu plus si elle était presque pleine). Le reste est gardé.",done:()=>IT.tick>10}],
+    {w:'@gen',e:'determination',t:"Clique sur « Petit » ou « Grand » pour lancer un pouvoir.",el:['bp','bg'],pick:1,click:()=>st.mode==='pick'?gAll(()=>true):[],done:()=>!!G.power.O},
+    {w:'@gen',e:'neutre',t:"Le petit pouvoir prend la moitié de la barre (65 % si elle était presque pleine) ; le grand la vide.",done:()=>IT.tick>8}],
   naval:[
     {w:'veyne',e:'neutre',t:"Un navire transporte deux unités terrestres. Amène une infanterie sur une case de terre à côté de lui : elle peut embarquer.",tiles:()=>G.units.filter(u=>u.side==='O'&&U(u).naval&&U(u).trans).map(u=>[u.x,u.y]),done:()=>G.units.some(u=>u.side==='O'&&U(u).naval&&u.cargo.length)},
     {w:'veyne',e:'neutre',t:"Déplace le navire le long de la côte, puis choisis « Débarquer » pour poser tes troupes.",tiles:()=>G.units.filter(u=>u.side==='O'&&U(u).naval&&u.cargo.length).map(u=>[u.x,u.y]),done:()=>IT.unloaded}],
@@ -29,14 +29,14 @@ const ITUT = {
 const IT={k:null,i:0,tick:0,unloaded:false};
 // tutoriels imposés : pas de bouton « Passer », et la fin du tour attend l'étape qui la demande
 const FORCED=['intro'];
-const itBlocksEnd = () => !!(IT.k && FORCED.includes(IT.k) && ITUT[IT.k][IT.i] && ITUT[IT.k][IT.i].el!=='bend');
+const itBlocksEnd = () => !!(IT.k && FORCED.includes(IT.k) && ITUT[IT.k][IT.i] && !(typeof gArr==='function' ? gArr(ITUT[IT.k][IT.i].el) : [ITUT[IT.k][IT.i].el]).includes('bend'));
 function itStart(k){
   if (OPT.tuto===false || TSEEN['i_'+k] || !ITUT[k] || IT.k) return;
   IT.k=k; IT.i=0; IT.tick=0; IT.unloaded=false; itShow();
 }
 function itShow(){ const s=ITUT[IT.k][IT.i]; const b=$('itut');
   const w = s.w==='@gen' ? ({corwinO:'corwin',pipE:'pip'}[G.gen.O]||G.gen.O) : s.w;
-  b.querySelector('img').src=pimg(w,s.e); b.querySelector('.who').textContent=NOMS[w]||GEN[G.gen.O].n; b.querySelector('.txt').textContent=s.t;
+  b.querySelector('img').src=pimg(w,s.e); b.querySelector('.who').textContent=NOMS[w]||GEN[G.gen.O].n; b.querySelector('.txt').textContent=typeof s.t==='function'?s.t():s.t;
   b.querySelector('.st').textContent=`Étape ${IT.i+1} / ${ITUT[IT.k].length}`+(FORCED.includes(IT.k)?' · fais ce qui est demandé pour continuer':''); b.classList.add('on'); b.classList.toggle('force', FORCED.includes(IT.k));
   document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); if (s.el && $(s.el)) $(s.el).classList.add('blinkT'); }
 function itEnd(){ TSEEN['i_'+IT.k]=1; try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){}
