@@ -17,6 +17,8 @@ function aiPlan(u){
   const goals=[];
   for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (TINFO[G.map[y][x]].prop && G.own[y][x]!==side && (U(u).cap || G.map[y][x]==='qg')) goals.push([x,y]);
   for (const e of enemies) goals.push([e.x,e.y]);
+  // la machine des deux mondes : Malvek fonce dessus
+  if (G.obj && G.obj.machine2 && side==='A'){ const m=G.units.find(o=>o.machine); if (m){ goals.length=0; goals.push([m.x,m.y]); } }
   if (!goals.length){ const hq=hqOf(OPP[side]); if (hq) goals.push(hq); }
   const D=distMapFor(U(u),goals);
   const myHq=hqOf(side); const threat=myHq && enemies.some(e=>dist(e.x,e.y,myHq[0],myHq[1])<=4);
@@ -24,7 +26,7 @@ function aiPlan(u){
     const terr=TINFO[G.map[y][x]].def*12;
     if (!isIndirect(u) || (x===u.x&&y===u.y)){
       for (const e of targetsFrom(u,x,y)){ const f=forecast(u,e,x,y); const avg=(f.lo+f.hi)/2, cavg=(f.clo+f.chi)/2;
-        let s=U(e).cost*Math.min(avg,e.hp)/100 - U(u).cost*cavg/100*.8; if (avg>=e.hp) s+=U(e).cost*.6;
+        let s=U(e).cost*Math.min(avg,e.hp)/100 - U(u).cost*cavg/100*.8; if (avg>=e.hp) s+=U(e).cost*.6; if (e.machine) s+=6000;
         if (G.capt[e.x+','+e.y]) s+=3000; if (myHq&&dist(e.x,e.y,myHq[0],myHq[1])<=3) s+=2500;
         consider(s+terr+200+(aggr?600:0),[x,y],'attack',e); } }
     if (canCapture(u,x,y)){ let s=1800+(G.map[y][x]==='qg'?20000:0)+(['usine','caserne','base','port'].includes(G.map[y][x])?600:0);

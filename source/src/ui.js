@@ -55,9 +55,9 @@ function refresh(){
   if (!G) return;
   $('day').textContent=`Jour ${G.day} · ${SEASONN[G.season]}${G.fog?' · Brouillard':''}`;
   $('objl').innerHTML = objText();
-  $('who').innerHTML = G.turn==='O' ? '<span class="ost">Ton tour</span>' : '<span class="ald">Tour d\'Aldaria…</span>';
+  $('who').innerHTML = G.turn==='O' ? '<span class="ost">Ton tour</span>' : (G.gen.A==='malvek'?'<span class="ald">Tour de l\'Archonte…</span>':'<span class="ald">Tour d\'Aldaria…</span>');
   for (const s of ['O','A']){ const g=GEN[G.gen[s]], p=$('p'+s);
-    p.querySelector('.nm').textContent=g.n; p.querySelector('.nm').title=g.passif?'Passif : '+g.passif:''; p.querySelector('.funds').textContent=money(G.funds[s], s==='A'&&['emeutiers','personne'].includes(G.gen.A)?'O':s);
+    p.querySelector('.nm').textContent=g.n; p.querySelector('.nm').title=g.passif?'Passif : '+g.passif:''; p.querySelector('.funds').textContent=money(G.funds[s], s==='A'&&['emeutiers','personne','malvek'].includes(G.gen.A)?'O':s);
     p.querySelector('.pal').textContent='Palier '+G.pal[s]+(G.power[s]?' · '+powDef(G.gen[s],G.power[s],s).n+' actif':''); }
   $('pA').querySelector('.hidden').style.visibility = $('imgA').style.visibility = GEN[G.gen.A].none?'hidden':'visible';
   // jauge du joueur visible, jauge ennemie cachée
@@ -367,7 +367,7 @@ function afterTurnStart(){
   if (typeof autoSaveTurn==='function') autoSaveTurn();
   if (G && !G.over){ const p=barkTurnStart(G.turn); if (p && p.then){ st.busy=true; p.then(()=>{ st.busy=false; refresh(); }); } }
   sfx('tour'); { const g=barkGen(G.turn); playMusic(G.obj&&(G.obj.hold||G.obj.escort)&&G.turn==='O'?'tension':(g&&TRACKS[g]?g:G.turn==='O'?'ostral':'aldaria')); }
-  if (typeof CAMP!=='undefined' && CAMP && C.cur==='M11B' && G.turn==='O' && G.day===3 && !G.evtM11B){ G.evtM11B=true; st.busy=true; playScene('M11B','pendant').then(()=>{ st.busy=false; refresh(); }); } banner(G.turn==='O'?`Jour ${G.day} — Hégémonie d'Ostral`:"Royaumes d'Aldaria", G.turn); terrainDirty=true; refresh(); if (G.turn==='A') setTimeout(aiTurn, 700); }
+  if (typeof CAMP!=='undefined' && CAMP && C.cur==='M11B' && G.turn==='O' && G.day===3 && !G.evtM11B){ G.evtM11B=true; st.busy=true; playScene('M11B','pendant').then(()=>{ st.busy=false; refresh(); }); } banner(G.turn==='O'?`Jour ${G.day} — Hégémonie d'Ostral`:(G.gen.A==='malvek'?"Garnison de l'Archonte":"Royaumes d'Aldaria"), G.turn); terrainDirty=true; refresh(); if (G.turn==='A') setTimeout(aiTurn, 700); }
 function banner(txt,side){ const b=$('banner'); b.textContent=txt; b.className=side==='O'?'ost on':'ald on'; clearTimeout(b._t); b._t=setTimeout(()=>b.className=b.className.replace(' on',''),1300); }
 function onGameEnd(){ refresh(); if (!CAMP && G.winner==='O') stat('escarmouches'); sfx(G.winner==='O'?'victoire':'defaite'); playMusic('menu'); if (CAMP) return campaignGameEnd(); setTimeout(async()=>{ await showResult(G.winner==='O', G.why==='abandon'?'Partie abandonnée':'Escarmouche'); $('endt').textContent=G.winner==='O'?'Victoire !':'Défaite…'; $('endt').className=G.winner==='O'?'ost':'ald';
   $('endp').textContent=(G.why==='evac'?'Pas assez d\'unités évacuées.':G.why==='burn'?'Pas assez de bâtiments brûlés.':G.why==='abandon'?'Tu as quitté la partie.':G.why==='qg'?(G.winner==='O'?'Le QG ennemi est capturé.':'Aldaria a pris ton QG.'):(G.winner==='O'?"L'armée ennemie est anéantie.":'Ton armée a été détruite.'))+` (jour ${G.day})`; { const L=VICDEF[G.gen.O==='corwinO'?'corwin':G.gen.O]; if (L) $('endp').textContent += ' — « '+L[G.winner==='O'?0:1][1]+' »'; }

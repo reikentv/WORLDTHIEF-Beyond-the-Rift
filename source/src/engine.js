@@ -10,6 +10,7 @@ function newGame(cfg){
   for (let y=0;y<H;y++){ map.push([]); own.push([]);
     for (let x=0;x<W;x++){ map[y].push(LET[M.grid[y][x]]||'plaine'); own[y].push(M.own[x+','+y]==='O'?'O':M.own[x+','+y]==='A'?'A':null); } }
   if (cfg.parity && typeof parityBuildings==='function') parityBuildings(map, own, W, H);
+  if (cfg.mapFix) cfg.mapFix(map, own, W, H);
   G = {W,H,map,own,units:[],turn:'O',day:1,season:cfg.season,fog:cfg.fog,mapId:cfg.map,
     gen:{O:cfg.genO,A:cfg.genA}, pal:{O:cfg.palO,A:cfg.palA}, funds:{O:cfg.fundsO,A:cfg.fundsA},
     meter:{O:0,A:0}, uses:{O:0,A:0}, gmax:{O:GEN[cfg.genO].jauge,A:GEN[cfg.genA].jauge}, power:{O:null,A:null},
@@ -17,22 +18,26 @@ function newGame(cfg){
     lastKilled:{O:null,A:null}, mods:cfg.mods||{}, obj:cfg.obj||{}, faucon:0, capt:{}, over:false, winner:null, nextId:1, log:[], said:{}, stats:{O:0,A:0}};
   G.faille = []; for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (map[y][x]==='faille') G.faille.push([x,y]);
   // armée de départ (règle validée : selon la taille et le terrain de la carte)
+  G.fac=cfg.fac||null; G.allyGen=cfg.allyGen||null; G.g2=cfg.g2?JSON.parse(JSON.stringify(cfg.g2)):null;
   for (const side of ['O','A']) placeArmy(side, cfg[side==='O'?'armyO':'armyA']);
+  if (cfg.armyO2) placeArmy('O', cfg.armyO2, cfg.fac2||'A', cfg.pal2||G.pal.O, 'ally');
+  if (cfg.renfA) G.units.forEach(u=>{ if (u.side==='A' && ['inf','infl'].includes(U(u).fam)) u.renf=true; });
   if (G.mods.gmaxA) G.gmax.A=Math.round(G.gmax.A*G.mods.gmaxA);
   G.evac=0; G.burned=0; G.convoyOut=0; G.convoyKilled=0; G.msgKilled=false; G.escortIn=0; G.escortLost=0; spawnSpecial(); spawnArc3();
   return G;
 }
 function hqOf(side){ for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='qg'&&G.own[y][x]===side) return [x,y]; return null; }
-function placeArmy(side, list){
+function placeArmy(side, list, facOv, palOv, flag){
   const hq = hqOf(side); if (!hq) return;
   const free = [];
   for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) free.push([x,y,Math.abs(x-hq[0])+Math.abs(y-hq[1])]);
   free.sort((a,b)=>a[2]-b[2]);
   for (const [fam,n] of list){
-    const def = UNITS[`${side}-${fam}-${G.pal[side]}`]; if (!def) continue;
+    const F0=facOv||fac(side), P0=palOv||G.pal[side];
+    const def = UNITS[`${F0}-${fam}-${P0}`]||unitFor(F0,fam,P0); if (!def) continue;
     for (let i=0;i<n;i++){
       const spot = free.find(([x,y])=>!unitAt(x,y) && costFor(def,x,y)!=null && !(TINFO[G.map[y][x]].prop && G.own[y][x]!==side && G.own[y][x]!=null));
-      if (!spot) break; addUnit(def.key, side, spot[0], spot[1]);
+      if (!spot) break; const nu=addUnit(def.key, side, spot[0], spot[1]); if (flag) nu[flag]=true;
     }
   }
 }
@@ -48,6 +53,8 @@ const isFoot = u => ['inf','infl'].includes(U(u).fam);
 function rngAt(u,x,y){ const [a,b]=U(u).rng; if (!b) return [a,b]; return (isFoot(u) && G.map[y] && G.map[y][x]==='montagne') ? [a,b+1] : [a,b]; }
 const isMachine = u => !['inf','infl'].includes(U(u).fam);
 function nearFaille(x,y,r=3){ return G.faille.some(([a,b])=>dist(a,b,x,y)<=r); }
+// armée d'un camp : quelles unités il aligne (la garnison de Malvek est d'Ostral, côté ennemi)
+const fac = s => (G && G.fac && G.fac[s]) || s;
 function genOf(side){ const g=G.gen[side]; return TRAITRE[g]||g; }
 // général dont le passif s'applique (traîtres et Corwin rallié gardent le leur)
 function pasOf(side){ const g=genOf(side); return g==='corwinO'?'corwin':g; }
@@ -131,7 +138,7 @@ function seen(side, u){ return u.side===side || visibleSet(side).has(u.x+','+u.y
 
 // ---------- combat ----------
 function techOf(u){
-  let t = TECH[u.side][G.pal[u.side]];
+  const du=U(u); let t = du.side!==u.side ? TECH[du.side][du.pal] : TECH[u.side][G.pal[u.side]];
   if (u.side==='O' && (nearFaille(u.x,u.y) || G.obj.p1)) t = 3;
   if (G.eff.surcharge.includes(u.id)) t = 3;
   return t;
@@ -270,7 +277,7 @@ function clearStale(){ for (const k in G.capt){ const c=G.capt[k]; const u=G.uni
 function costOf(def, side){ return Math.round(def.cost * (genOf(side)==='pip'?.9:1)); }
 function buildList(side, x, y){
   const fams = BUILDS[G.map[y][x]]||[]; const out=[];
-  for (const f of fams){ const def=UNITS[`${side}-${f}-${G.pal[side]}`]; if (!def) continue;
+  for (const f of fams){ const def=UNITS[`${fac(side)}-${f}-${G.pal[side]}`]; if (!def) continue;
     let ok = G.funds[side]>=costOf(def,side); let why='';
     if (def.one && G.faucon>=1){ ok=false; why='1 seul par mission'; }
     out.push({def, ok, why, cost:costOf(def,side)}); }
@@ -357,7 +364,7 @@ function usePower(side, lvl, picks){
       else { heal(mine.filter(isMachine),20); if (lvl==='g') G.eff.surcharge=(picks||[]).slice(0,3); } break;
     case 'veyne': if (lvl==='p'){ const p=picks&&picks[0]; if (p) G.eff.smoke.push({side,x:p[0],y:p[1],r:3}); } else G.eff.blind[OPP[side]]=true; break;
     case 'pip': { const spots=nearHQSpots(side, lvl==='g'?3:1); const fams=lvl==='g'?['inf','inf','ecl']:['inf'];
-      spots.forEach(([x,y],i)=>{ const d=UNITS[`${side}-${fams[i]}-${G.pal[side]}`]||unitFor(side,fams[i],G.pal[side]); if (d){ addUnit(d.key,side,x,y); } }); break; }
+      spots.forEach(([x,y],i)=>{ const d=UNITS[`${fac(side)}-${fams[i]}-${G.pal[side]}`]||unitFor(fac(side),fams[i],G.pal[side]); if (d){ addUnit(d.key,side,x,y); } }); break; }
     case 'pipE': if (lvl==='p'){ const n=(G.nCapt&&G.nCapt[side])||0, gain=Math.min(8000, n*1000); G.funds[side]+=gain; logMsg(`Mon propre argent : +${fmtN(gain)}.`, side); } break;
     case 'brune': heal(mine, lvl==='g'?30:20); break;
     case 'corwin': case 'corwinO': if (lvl==='g' && picks && picks[0]) G.eff.prime={side,id:picks[0]}; break;

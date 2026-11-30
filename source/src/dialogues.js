@@ -33,8 +33,13 @@ function prepLines(L, key){
   return L.map(condLine).filter(l=>l && !dead(l)).map(l=>{
     const cap = l.w==='*captif';
     const r = Object.assign({}, l, {t:capTxt(l.t)}); if (cap) r.w = C.captive || 'pip';
-    r._cap = cap; return r; })
-    .filter(l=>l._cap || !OGENS.includes(l.w) || !C || present(l.w));
+    if (l.w==='*allie') r.w = typeof allyOf==='function' ? allyOf() : 'brune';
+    if (l.w==='*second'){ const s2=typeof secondOf==='function' ? secondOf(oGenFor('F3')) : null; if (!s2) return null; r.w=s2.replace(/E$/,''); }
+    if (l.w==='*duelO') r.w = oGenFor('F4').replace(/E$/,'').replace(/O$/,'');
+    if (l.w==='*duelA') r.w = aGenFor('F4');
+    r._cap = cap || /^\*/.test(l.w);
+    return r; })
+    .filter(l=>l && (l._cap || !OGENS.includes(l.w) || !C || present(l.w)));
 }
 playScene = function(key, part='avant'){
   if (part==='avant' && /^M(10|20)$/.test(key) && C && C.f && ((C.f.libTries||{})[key]||0)>=1 && (SCENES[key]||{}).retry) part='retry';
