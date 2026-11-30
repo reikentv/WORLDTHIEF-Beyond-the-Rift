@@ -11,7 +11,7 @@ const PLACE = {
  M19A:[182,80],M19B:[50,98],M20:[58,60],M20bis:[62,82],M21A:[154,50],M21B:[38,40],M22A:[24,74],M22B:[198,30],M22C:[206,44],M23:[210,58],
  F1:[18,50],F2:[34,58],F3:[22,36],F4:[212,48],F5:[206,52]};
 const PLACEN = {M2B:'Moulins de Ferrand',M19A:'Ruines de Ferrand',M5A:'Hautbrune',M18:'Hautbrune',M1:'Tête de pont',M13:'Tête de pont',M3A:'Port de Valmoor',M17A:'Port de Valmoor',M6:'Forges de Grell',M21A:'Forges de Grell'};
-const REG = [{n:"MARCHES DE L'EST",x0:146,x1:236},{n:"CŒUR D'ALDARIA",x0:66,x1:150},{n:'TERRES DE SÈVE',x0:0,x1:70}]; // arcs 1, 2, 3
+const REG = [{n:"LES RIVES DE L'AUBE",x0:146,x1:236},{n:'LES VALLÉES DE HAUTEVAL',x0:66,x1:150},{n:'LE DOMAINE ROYAL',x0:0,x1:70}]; // arcs 1, 2, 3
 const FAILLE_A=[214,46], FAILLE_O=[12,46];
 // ---------- génération (bruit déterministe) ----------
 function rng(seed){ return ()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
@@ -135,8 +135,9 @@ function wmDraw(){
     for (const [r,a] of [[14,1],[19,.55],[24,.25]]){ x.strokeStyle=`rgba(240,200,80,${a*(.6+.4*pulse)})`; x.lineWidth=3*sz+1; x.beginPath(); x.arc(px,py,(r+pulse*3)*sz+r*.4,0,7); x.stroke(); }
     sq(px,py,'#d84a3a',5*sz+2); lbl(px,py+14*sz+8,nameOf(id),'#ffde78','rgba(40,26,10,.92)'); WM.marks.push({id,px,py,kind:'choix'}); }
   // noms de régions (vue d'ensemble)
-  if (kind==='A' && v.z<1.6){ x.font=`bold ${Math.round(26*sz+4)}px sans-serif`; x.textAlign='center';
-    REG.forEach((g,i)=>{ if (!WM.final && i+1>arc) return; const cx=(g.x0+g.x1)/2*S; x.fillStyle='rgba(20,14,30,.7)'; x.fillText(g.n,cx+2*sz,30*S+2*sz); x.fillStyle='rgba(255,255,255,.62)'; x.fillText(g.n,cx,30*S); });
+  if (kind==='A' && v.z<1.6){ const fs=Math.round(20*sz+4); x.font=`bold ${fs}px sans-serif`; x.textAlign='center';
+    REG.forEach((g,i)=>{ if (!WM.final && i+1>arc) return; const cx=(g.x0+g.x1)/2*S; const w=g.n.split(' '), h=Math.ceil(w.length/2); const lines=[w.slice(0,h).join(' '), w.slice(h).join(' ')];
+      lines.forEach((ln,j)=>{ const y=24*S+j*fs*1.1; x.fillStyle='rgba(20,14,30,.7)'; x.fillText(ln,cx+2*sz,y+2*sz); x.fillStyle='rgba(255,255,255,.62)'; x.fillText(ln,cx,y); }); });
     x.textAlign='left'; }
   if (kind==='O' && v.z<2){ x.font=`bold ${Math.round(24*sz+4)}px sans-serif`; x.textAlign='center'; x.fillStyle='rgba(255,255,255,.5)'; x.fillText("OSTRAL",80*S,10*S); x.textAlign='left'; }
   x.restore();
@@ -199,7 +200,7 @@ openHQ = function(){
   const ch=wmChoices(), cards=$('hqCards'); cards.innerHTML='';
   $('hqNext').textContent = ch.length>1 ? 'CHOISIS LE PROCHAIN LIEU' : s==='#FIN' ? 'MISSION FINALE' : 'PROCHAINE MISSION';
   for (const id of ch){ const m=MIS[id]; const og=oGenFor(id), ag=aGenFor(id);
-    const card=document.createElement('div'); card.className='rc'+(id.endsWith('C')||/^M(10|20)$/.test(id)?' secret':'');
+    const card=document.createElement('div'); card.tabIndex=0; card.className='rc'+(id.endsWith('C')||/^M(10|20)$/.test(id)?' secret':'');
     const tag = /^P/.test(id)?'Prologue · mission '+id[1] : /^M(10|20)$/.test(id)?'⛓ Libération':id.endsWith('C')?'★ Mission secrète':/^F/.test(id)?'Mission finale':ch.length>1?'Lieu '+id.slice(-1):'Mission';
     card.innerHTML=`<div class="rt">${tag}</div><b>${m[0]}</b><div class="rg"><img src="${portrait(og)}"><span>contre</span>${GEN[ag]&&GEN[ag].none?`<span class="m">${NOMS[ag]||GEN[ag].n}</span>`:`<img src="${pimg(ag)}">`}</div>
       <div class="small">${GEN[og].n} contre ${NOMS[ag]||ag}<br>${SEASONN[m[5]]}${m[6]?' · Brouillard':''} · ${MAPS[mapFor(id)].grid[0].length} × ${MAPS[mapFor(id)].grid.length}</div>`;

@@ -280,12 +280,12 @@ function endTurn(){
   if (G.over) return;
   for (const u of G.units) u.done=false;
   clearStale(); G.eff.blind[G.turn]=false;
-  if (G.turn==='O') startTurn('A'); else { G.day++; if (G.obj.hold && G.day>G.obj.hold){ endGame('O','hold'); return; } startTurn('O'); if (G.obj.escort){ moveEscort(); G.units.forEach(u=>{ if (u.escort) u.done=true; }); } }
+  if (G.turn==='O') startTurn('A'); else { G.day++; if (G.obj.hold && G.day>G.obj.hold){ if (G.obj.minEvac && G.evac<G.obj.minEvac) endGame('A','evac'); else endGame('O','hold'); return; } startTurn('O'); if (G.obj.escort){ moveEscort(); G.units.forEach(u=>{ if (u.escort) u.done=true; }); } }
 }
 function checkWin(){
   if (G.over) return;
   if (G.obj.convoy){ if (G.convoyKilled>=2) return endGame('O','convoi'); if (G.convoyOut>=2) return endGame('A','convoi'); }
-  if (!G.units.some(u=>u.side==='O') && G.evac>0) return endGame('O','hold');
+  if (!G.units.some(u=>u.side==='O') && G.evac>0) return (G.obj.minEvac && G.evac<G.obj.minEvac) ? endGame('A','evac') : endGame('O','hold');
   if (G.obj.escort){ if (G.escortIn>=2) return endGame('O','escorte'); if (G.escortLost>=2) return endGame('A','escorte'); }
   if (G.obj.machine && !G.units.some(u=>u.machine)) return endGame('O','machine');
   if (G.obj.conf && G.obj.conf.some(([x,y])=>G.own[y][x]==='A')) return endGame('A','conference');
@@ -368,8 +368,9 @@ function runWest(u){
 // renforts d'Aldaria en 3 vagues (jours 3, 5 et 7) sur les missions de retraite
 function reinforce(){
   const hq=hqOf('A'); if (!hq) return; const p=G.pal.A;
-  const list=['inf','inf','ecl']; let n=0;
-  for (const [x,y] of [[hq[0],hq[1]],...nearAround(hq[0],hq[1])]){ if (n>=list.length) break;
+  const list=['inf','inf','ecl','inf','ecl','inf'].slice(0, G.obj.wave||3); let n=0;
+  const spots=[[hq[0],hq[1]],...nearAround(hq[0],hq[1]),...nearAround(hq[0],hq[1]+2),...nearAround(hq[0],hq[1]-2)];
+  for (const [x,y] of spots){ if (n>=list.length) break;
     const key=`A-${list[n]}-${p}`; if (!UNITS[key]||!inMap(x,y)||unitAt(x,y)||costFor(UNITS[key],x,y)==null) continue;
     const u=addUnit(key,'A',x,y); u.done=true; n++; }
   if (n) logMsg('Des renforts d\'Aldaria arrivent !','A');

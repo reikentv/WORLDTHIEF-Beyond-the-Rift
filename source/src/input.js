@@ -12,7 +12,7 @@ const PADN = ['A','B','X','Y','LB','RB','LT','RT','Select','Start','Stick G','St
 const actOfKey = k => { for (const a in OPT.keys) if ((OPT.keys[a]||'').toLowerCase()===k.toLowerCase()) return a; return null; };
 // --- ce qui est au premier plan ---
 const topLayer = () => {
-  for (const id of ['mkeys','mquit','mtab','mchoice','mrev','mopt','mhelp','mprod','mend','mslots','mdiff','march','mreplay','msetup','mending','mroute','mhq','mtitle']) if ($(id) && $(id).classList.contains('on')) return $(id);
+  for (const id of ['mkeys','mquit','mtab','mchoice','mrev','mrevs','mopt','mhelp','mprod','mend','mslots','mdiff','march','mreplay','msetup','mending','mroute','mhq','mtitle']) if ($(id) && $(id).classList.contains('on')) return $(id);
   if ($('menu').style.display==='flex') return $('menu');
   return null; };
 const inGame = () => G && !G.over && G.turn==='O' && !st.busy && !topLayer() && !$('scene').classList.contains('on') && !$('mres').classList.contains('on') && !$('powerfx').classList.contains('on');
@@ -69,6 +69,11 @@ const PAD={prev:[], t:0, rep:{}};
     else pressed.forEach((p,i)=>{ const a=Object.keys(OPT.pad).find(k=>OPT.pad[k]===i); if (!a) return;
       const first=p && !PAD.prev[i], held=p && PAD.prev[i] && ['haut','bas','gauche','droite'].includes(a) && now-(PAD.rep[i]||0)>140;
       if (first){ PAD.rep[i]=now+180; doAction(a); } else if (held){ PAD.rep[i]=now; doAction(a); } });
+    // écran de carte : gâchettes pour le zoom, stick droit pour déplacer la carte
+    if (typeof WM!=='undefined' && $('mhq').classList.contains('on') && !WM.anim){ const lt=gp.buttons[6]&&gp.buttons[6].value, rt=gp.buttons[7]&&gp.buttons[7].value;
+      if (lt>.3) WM.view.z/=1+.03*lt; if (rt>.3) WM.view.z*=1+.03*rt;
+      const rx=gp.axes[2]||0, ry=gp.axes[3]||0; if (Math.abs(rx)>.2) WM.view.cx+=rx*12/WM.view.z; if (Math.abs(ry)>.2) WM.view.cy+=ry*12/WM.view.z;
+      if (lt>.3||rt>.3||Math.abs(rx)>.2||Math.abs(ry)>.2) clampView(WM.view,wmArc()); }
     PAD.prev=pressed; }
   requestAnimationFrame(padLoop); })();
 window.addEventListener('gamepadconnected', e=>{ if (typeof toast==='function') toast('Manette connectée : '+(e.gamepad.id||'').split('(')[0]); });

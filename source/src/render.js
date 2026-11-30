@@ -139,6 +139,10 @@ function building(x,t,X,Y,o){
   const tc=o?GTINT[tintKey(o)]||TEAMC[o]:TEAMC.N; const [c,d,l]=tc;
   x.fillStyle='rgba(20,30,20,.35)'; x.fillRect(X+4,Y+13,14,3);
   const box=(a,b,w,h,col)=>{ x.fillStyle=K; x.fillRect(X+a-1,Y+b-1,w+2,h+2); x.fillStyle=col; x.fillRect(X+a,Y+b,w,h); };
+  if (t==='entrepot'){ // entrepôt d'armes : hangar bas, caisses et canons
+    box(1,5,14,10,'#9a8a70'); x.fillStyle=K; x.fillRect(X,Y+3,16,3); x.fillStyle=c; x.fillRect(X+1,Y+4,14,1);
+    x.fillStyle='#2a2430'; x.fillRect(X+5,Y+9,6,6); x.fillStyle='#c8a060'; x.fillRect(X+1,Y+11,3,3); x.fillRect(X+12,Y+11,3,3);
+    x.fillStyle=K; x.fillRect(X+1,Y+12,3,1); x.fillRect(X+12,Y+12,3,1); x.fillStyle='#5a5a66'; x.fillRect(X+2,Y+7,4,1); x.fillRect(X+10,Y+7,4,1); return; }
   if (t==='ville'){ box(3,6,10,9,'#f0e4c8'); x.fillStyle=K; x.beginPath(); x.moveTo(X,Y+7); x.lineTo(X+8,Y-2); x.lineTo(X+16,Y+7); x.fill();
     x.fillStyle=c; x.beginPath(); x.moveTo(X+2,Y+6); x.lineTo(X+8,Y); x.lineTo(X+14,Y+6); x.fill(); x.fillStyle='#6e4624'; x.fillRect(X+7,Y+10,2,5); x.fillStyle='#5a82c8'; x.fillRect(X+4,Y+8,2,2); x.fillRect(X+10,Y+8,2,2); return; }
   if (t==='qg'){

@@ -6,8 +6,8 @@ const NOMS = {emeutiers:'les émeutiers',personne:'personne',pipT:'Pip',varenkoT
 const ARC_NOM = {0:"Prologue — Le monde qui s'éteint",1:"Arc 1 — L'Envahissement",2:'Arc 2 — La Guerre pour ce monde',3:'Arc 3 — Deux mondes, une faille',4:'Mission finale'};
 // mission : [titre, arc, général Ostral, général Aldaria, carte, saison, brouillard, objectif]
 const MIS = {
- P1:['Les Greniers vides',0,'kessler','emeutiers','P1','cendre',0], P2:["L'Expédition Moll",0,'veyne','emeutiers','P2','cendre',0,{escort:'expe'}],
- P3:["L'Ouverture",0,'varenko','emeutiers','P3','cendre',0,{hold:6,waves:[2,4]}], P4:['Au bord de la Faille',0,'varenko','personne','P4','cendre',0,{march:1}],
+ P1:['Les Greniers vides',0,'kessler','emeutiers','P1','cendre',0], P2:["L'Expédition Moll",0,'pip','emeutiers','P2','cendre',0,{escort:'expe'}],
+ P3:["L'Ouverture",0,'veyne','emeutiers','P3','cendre',0,{hold:6,waves:[2,4]}], P4:['Au bord de la Faille',0,'varenko','personne','P4','cendre',0,{march:1}],
  M0:['La Traversée',1,'kessler',null,'M0','printemps',0], M1:['Tête de pont',1,'kessler','brune','M1','printemps',0],
  M2A:['Le Gué des Saules',1,'veyne','odran','M2A','printemps',0], M2B:['Les Moulins de Ferrand',1,'varenko','brune','M2B','printemps',0],
  M3A:['Port de Valmoor',1,'pip','corwin','M3A','ete',0], M3B:['Les Collines de Marbre',1,'kessler','gaspard','M3B','ete',0],
@@ -15,13 +15,13 @@ const MIS = {
  M5A:['Le Pont de Hautbrune',1,'kessler','brune','M5A','automne',0], M5B:['Les Marais de Grisaille',1,'pip','gaspard','M5B','automne',0],
  M6:['Les Forges de Grell',1,'serena','tobias','M6','automne',0],
  M7A:['Fort Givre',1,'varenko','gaspard','M7A','hiver',0,{msg:1}], M7B:['La Baie des Brumes',1,'veyne','corwin','M7B','hiver',1,{msg:1}],
- M8:['Le Retour de flamme',1,'pip','brune','M8','hiver',0,{hold:10,evac:7,waves:[3,6,9],aggr:1}],
+ M8:['Le Retour de flamme',1,'pip','brune','M8','hiver',0,{hold:10,evac:7,waves:[3,6,9],aggr:1,minEvac:5,wave:4,noProd:1}],
  M9A:["Les Carrières d'Orbe",2,'kessler','gaspard','M9A','printemps',0], M9B:['Le Sanctuaire des Brumes',2,'serena','odran','M9B','printemps',1],
  M10:['Libération de Pip',2,'varenko','brune','M10','printemps',1,{prison:1}], M10bis:['La Forêt de Cendres',2,'veyne','gaspard','M10bis','printemps',1],
  M11A:["L'Archipel des Sternes",2,'veyne','corwin','M11A','ete',1], M11B:['Montclair',2,'kessler','gaspard','M11B','ete',0],
  M12A:['Les Mines de Sève',2,'serena','tobias','M12A','ete',1], M12B:['Le Comptoir de Corwin',2,'pip','corwin','M12B','ete',1],
  M13:['Reconquête',2,'kessler','brune','M1','automne',1],
- M14A:['Les Vignes de Hautval',2,'varenko','brune','M14A','automne',1], M14B:['Le Débarquement de Sable-Gris',2,'veyne','corwin','M14B','automne',1],
+ M14A:['Les Vignes de Hauteval',2,'varenko','brune','M14A','automne',1], M14B:['Le Débarquement de Sable-Gris',2,'veyne','corwin','M14B','automne',1],
  M15A:['Le Col des Loups',2,'kessler','gaspard','M15A','hiver',1], M15B:['Le Lac gelé',2,'serena','odran','M15B','hiver',1],
  M16A:["La Forteresse d'Aubeterre",2,'varenko','gaspard','M16A','hiver',1], M16B:['Les Plaines de Rouvre',2,'pip','brune','M16B','hiver',0],
  M16C:["L'Observatoire d'Odran",2,'veyne','odran','M16C','hiver',1],
@@ -151,9 +151,11 @@ function missionCfg(id){
   let fO = Math.round(F.f[0]*d.f/100)*100;
   if (C.f.mineurs && arc===2) fO+=1000;
   if (C.f.bonusFonds){ fO+=C.f.bonusFonds; C.f.bonusFonds=0; }
+  if (C.f.m8Bonus && C.f.m8Left>0 && /^M/.test(id)) fO=Math.round(fO*(1+C.f.m8Bonus)/100)*100; // récompense de Malvek (M8)
   const armyO = F.O.map(x=>x.slice()); if (C.f.enroles && (id==='M4A'||id==='M4B')){ armyO.find(x=>x[0]==='inf')[1]+=2; }
   if (C.f.reserveVeyne && (id==='M17A'||id==='M17B')){ const x=armyO.find(x=>x[0]==='inf'); if (x) x[1]=Math.max(1,x[1]-1); }
   let fA = F.f[1]; if (C.f.corwinRage && aGenFor(id)==='corwin' && ['M17A','M19B','M22A'].includes(id)) fA+=2000;
+  if (C.f.entSaisi && arc<=2 && id!=='M8') fA=Math.round(fA*1.1/100)*100; // l'entrepôt d'armes est tombé aux mains d'Aldaria
   if (id==='M20bis' && C.resp.brune>=7) obj.escortSafe=1;
   if (/^M21/.test(id) && C.f.infoDefenses) var visO=1;
   return {map, season:m[5], fog:!!m[6], genO:oGenFor(id), genA:aGenFor(id), palO:Math.max(1,arc), palA:Math.max(1,arc), fundsO:fO, fundsA:fA, armyO, armyA, obj,

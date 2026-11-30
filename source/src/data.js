@@ -4,21 +4,21 @@ const T = 16;
 // monnaies : Ostral compte en Noyaux, Aldaria en Écus
 const CUR = {O:'Noyaux', A:'Écus'};
 const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
-const VERSION = '1.3';
+const VERSION = '1.4';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
-  'H':'qg','V':'ville','C':'caserne','U':'usine','A':'base','P':'port','N':'vide','L':'lac'};
+  'H':'qg','V':'ville','C':'caserne','U':'usine','A':'base','P':'port','N':'vide','L':'lac','E':'entrepot'};
 const TINFO = {
   plaine:{n:'Plaine',def:1}, foret:{n:'Forêt',def:2,hide:1}, montagne:{n:'Montagne',def:4}, riviere:{n:'Rivière',def:0}, mer:{n:'Mer',def:0},
   route:{n:'Route',def:0}, pont:{n:'Pont',def:0}, plage:{n:'Plage',def:0}, marais:{n:'Marais',def:1}, ruines:{n:'Ruines',def:1},
   faille:{n:'Faille',def:0}, vide:{n:'Vide',def:0}, lac:{n:'Lac profond (infranchissable)',def:0},
   qg:{n:'Quartier général',def:4,prop:1}, ville:{n:'Ville',def:3,prop:1}, caserne:{n:'Caserne',def:3,prop:1}, usine:{n:'Usine',def:3,prop:1},
-  base:{n:'Base aérienne',def:3,prop:1}, port:{n:'Port',def:3,prop:1}};
+  base:{n:'Base aérienne',def:3,prop:1}, port:{n:'Port',def:3,prop:1}, entrepot:{n:"Entrepôt d'armes",def:3,prop:1}};
 const BUILDS = {caserne:['inf','infl'], usine:['ecl','choc','art','aa','sout'], base:['air'], port:['nav']};
 
 // --- coûts de déplacement par type (null = infranchissable) ---
-const B1 = {route:1,pont:1,qg:1,ville:1,caserne:1,usine:1,base:1,port:1,plage:1,ruines:1,faille:1};
+const B1 = {route:1,pont:1,qg:1,ville:1,entrepot:1,caserne:1,usine:1,base:1,port:1,plage:1,ruines:1,faille:1};
 const MOVE = {
   pied:    {...B1, plaine:1, foret:1, montagne:2, riviere:2, marais:2},
   lourd:   {...B1, plaine:1, foret:1, montagne:1, riviere:1, marais:2},
@@ -68,8 +68,9 @@ const UDEF = {
   ['aa',1,'Tourelle laser mobile',7000,5,'chenilles',1,4,3,{}],
   ['aa',2,'Half-track à canons',6000,6,'chenilles',1,4,2,{}],
   ['aa',3,'Camion à mitrailleuses',5000,6,'roues',1,4,2,{}],
-  ['air',1,'Chasseur Orage',16000,8,'air',1,1,3,{}],
-  ['air',2,'Dernier Faucon',18000,7,'air',1,1,3,{one:1}],
+  ['air',1,'Chasseur Orage',10000,8,'air',1,1,3,{}],
+  ['air',2,'Dernier Faucon',12000,7,'air',1,1,3,{one:1}],
+  ['air',3,'Planeur de récupération',8000,6,'air',1,1,3,{}],
   ['sout',1,'Transporteur antigrav',5000,7,'glisseur',0,0,2,{trans:2,rep:1}],
   ['sout',2,'Camion blindé',4000,6,'chenilles',0,0,1,{trans:2}],
   ['sout',3,'Atelier mobile',3500,5,'roues',0,0,1,{rep:1}],
@@ -95,8 +96,9 @@ const UDEF = {
   ['aa',1,'Baliste à harpon',3500,4,'roues',1,4,2,{solmalus:1}],
   ['aa',2,'Canon de rempart à mitraille',5000,4,'roues',1,4,2,{}],
   ['aa',3,'Canon automatique',6000,5,'chenilles',1,4,3,{copie:1}],
+  ['air',1,'Faucons de guerre',7000,9,'air',1,1,3,{faible:1}],
   ['air',2,"Ballon d'observation",6000,4,'air',1,1,6,{faible:1}],
-  ['air',3,'Libellule',14000,7,'air',1,1,3,{copie:1}],
+  ['air',3,'Libellule',11000,7,'air',1,1,3,{copie:1}],
   ['sout',1,'Chariot de vivres',2000,5,'roues',0,0,1,{trans:2}],
   ['sout',2,'Chariot renforcé',3000,5,'roues',0,0,1,{trans:2,rep:1}],
   ['sout',3,'Locomobile à vapeur',4500,6,'chenilles',0,0,2,{trans:2,rep:2}],
@@ -114,6 +116,8 @@ function unitFor(side, fam, pal){ // meilleure unité disponible au palier (ou l
 }
 
 // --- sprites de base (prototype, palier 1) par famille ---
+// émeutiers du prologue : des gens d'Ostral, avec leurs propres noms (mêmes caractéristiques que la milice d'Aldaria au palier 1)
+for (const [f,n] of [['inf','Affamés'],['infl','Porte-barres'],['ecl','Pillards en charrette']]){ const b=UNITS[`A-${f}-1`]; if (b) UNITS[`A-${f}-1E`]={...b, key:`A-${f}-1E`, n, emeutier:1}; }
 const SPRITE_OF = {O:{inf:'legion',infl:'plasma',ecl:'moto',choc:'titan',art:'rail',aa:'orage_aa',air:'orage',sout:'trans',nav:'navire'},
                    A:{inf:'milice',infl:'greg',ecl:'cav',choc:'chev',art:'treb',aa:'bal',air:'ballon',sout:'chariot',nav:'galere'}};
 

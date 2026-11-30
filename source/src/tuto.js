@@ -18,6 +18,7 @@ const TUTO = {
  hiver:[['serena','neutre',"Neige : les unités terrestres ralentissent hors des routes."],['serena','determination',"Mais les rivières gèlent. L'infanterie passe partout. Les navires, eux, restent à quai."]],
  brouillard:[['veyne','neutre',"Brouillard. On ne voit que ce que nos unités voient. Avancez prudemment."]],
  retraite:[['varenko','neutre',"Ici, on ne gagne pas : on tient. Survivez jusqu'au dernier jour."],['varenko','neutre',"En fin de mission, une unité sur la Faille peut évacuer."],['varenko','neutre',"Tout bâtiment que vous laissez servira l'ennemi. Détruisez-le avant de partir."]],
+ retraite8:[['varenko','neutre',"Ici, tenir ne suffit pas. À partir du jour 7, faites passer au moins cinq unités par la Faille."],['varenko','neutre',"L'entrepôt d'armes d'abord. Chaque autre bâtiment brûlé sera récompensé."]],
  retraite2:[['varenko','neutre',"Ici, pas de Faille. En fin de mission, on évacue par le bord ouest de la carte."]],
  captif:[['varenko','neutre',"Un général capturé peut être libéré. Ou abandonné."],['varenko','neutre',"Plus il attend, pire sera sa réaction."]],
  palier:[['serena','tristesse',"Nos machines s'usent. Moins de technologie, mais nous en savons plus sur le terrain."],['serena','neutre',"De leur côté, Aldaria progresse vite. L'écart se réduit."]],
@@ -48,7 +49,7 @@ async function missionTutos(id){
   if (m[5]==='hiver') await tuto('hiver');
   if (G.fog) await tuto('brouillard');
   if (G.units.some(u=>U(u).naval) || G.map.some(r=>r.includes('port'))) await tuto('naval');
-  if (G.obj.evac) await tuto('retraite');
+  if (G.obj.evac) await tuto(G.obj.minEvac?'retraite8':'retraite');
   if (G.obj.evac && !G.faille.length) await tuto('retraite2');
   if (G.obj.prison) await tuto('prison');
   if (G.obj.convoy) await tuto('convoi');

@@ -104,7 +104,7 @@ const AFTER = {
    ['La laisser partir',()=>{ brut(-3); resp('gaspard',1); }],
    ['Prisonniers',()=>{}],
    ['Exécuter',()=>{ brut(6); loy('kessler',dn(1)); resp('gaspard',-3); }]],'varenko'); },
- M8: async()=>{ await playScene('M8','apres'); C.st.pip='captif'; C.captive='pip'; C.captiveSince=0; await tuto('captif'); },
+ M8: async()=>{ await m8Recompense(); await playScene('M8','apres'); C.st.pip='captif'; C.captive='pip'; C.captiveSince=0; await tuto('captif'); },
  M9B: async()=>{ await choose('Le Sanctuaire des Brumes','Le sanctuaire est à nous.',[
    ['Épargner le sanctuaire',()=>{ brut(-3); loy('serena',up(1)); resp('odran',1); gainRev('R25'); }],
    ['Le raser',()=>{ brut(3); loy('kessler',up(1)); resp('odran',-3); }]],'serena'); },
@@ -160,6 +160,16 @@ const AFTER = {
    if (present('kessler') && C.loy.kessler<20){ C.st.kessler='mort'; L.push(say('kessler','Bien joué, gamin…','joie')); }
    await playLines(L); },
 };
+// M8 : l'entrepôt d'armes et la terre brûlée — récompense de Malvek, ou fonds en plus pour Aldaria
+async function m8Recompense(){
+  const ent=!!C.f.entBrule, autres=Math.max(0,(C.f.terreBrulee||0)-(ent?1:0));
+  if (!ent){ C.f.entSaisi=true; C.f.m8Bonus=0; saveC();
+    return playLines([narr("L'entrepôt d'armes est tombé intact aux mains d'Aldaria."), narr('Jusqu\'à la fin de l\'arc 2, Aldaria commence chaque mission avec 10 % de fonds en plus.')]); }
+  const pct = autres>=5?.2 : autres>=4?.1 : autres>=2?.05 : 0; C.f.m8Bonus=pct; C.f.m8Left=pct?4:0; saveC();
+  const L=[narr(`L'entrepôt d'armes est en cendres. Autres bâtiments brûlés : ${autres}.`)];
+  if (pct){ L.push(say('malvek','La terre brûlée a un prix. Je le paie.')); L.push(narr(`Récompense de l'Archonte : +${Math.round(pct*100)} % de fonds de départ pendant les 4 prochaines missions.`)); }
+  return playLines(L);
+}
 const AFTER_ALIAS = {M14A:'M14',M14B:'M14',M16A:'M16',M16B:'M16',M16C:'M16',M21B:'M21'};
 // Révélations vérifiées après chaque mission
 function checkRevs(id){
@@ -218,7 +228,7 @@ async function missionWon(id){
   if (C.captive && !/^M(10|20)$/.test(id)){ C.captiveSince++; if (C.captiveSince>2) loy(C.captive,-5); } // au-delà du délai : −5 par mission
   if (id==='M6' && G && G.why==='qg' && G.day<12) C.f.forgeRapide=true;
   if (/^M7/.test(id) && G && G.msgKilled) gainRev('R07');
-  if (id==='M8' && G){ C.f.terreBrulee=G.burned; C.f.evacM8=G.evac; }
+  if (id==='M8' && G){ C.f.terreBrulee=G.burned; C.f.evacM8=G.evac; C.f.entBrule=!!G.entBurned; }
   if (/^F/.test(id)){ C.finished=true; saveC(); return showEnding(); }
   if (!['M8','M21A'].includes(id)) await playScene(id,'apres');
   const fn = AFTER[id] || AFTER[AFTER_ALIAS[id]]; if (fn) await fn();

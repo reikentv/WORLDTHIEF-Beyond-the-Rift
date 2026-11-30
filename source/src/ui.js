@@ -67,7 +67,9 @@ function refresh(){
 }
 function objText(){ const o=G.obj; const s=[];
   if (o.hold) s.push(`Tenir jusqu'à la fin du jour ${o.hold}`);
-  if (o.evac) s.push(`${G.day<o.evac?'évacuation à partir du jour '+o.evac+' · ':''}évacués (${G.faille.length?'par la Faille':'par le bord ouest'}) : ${G.evac} · bâtiments détruits : ${G.burned}`);
+  if (o.evac) s.push(`${G.day<o.evac?'évacuation à partir du jour '+o.evac+' · ':''}évacués (${G.faille.length?'par la Faille':'par le bord ouest'}) : ${G.evac}${o.minEvac?' / '+o.minEvac+' minimum':''} · bâtiments détruits : ${G.burned}`);
+  if (o.minEvac && G.map.some(r=>r.includes('entrepot'))) s.push("Priorité : brûler l'entrepôt d'armes (à l'ouest du lac)");
+  if (o.minEvac && G.entBurned) s.push("Entrepôt d'armes brûlé ✓");
   if (o.prison) s.push(`Prendre la prison (ville marquée)`);
   if (o.convoy) s.push(`Convoi : ${G.convoyKilled} détruit(s) sur 2 · sortis : ${G.convoyOut}/2`);
   if (o.escort) s.push(`Réfugiés à l'abri : ${G.escortIn}/2 · perdus : ${G.escortLost}`);
@@ -142,7 +144,7 @@ function openActionMenu(){
   if (canCapture(u,u.x,u.y)) items.push(['Capturer',()=>{ sfx('capture'); capture(u); terrainDirty=true; finishUnit(u); },'gold']);
   if (u.cargo.length && unloadSpots(u,u.cargo[0]).length) items.push(['Débarquer',()=>{ st.mode='unload'; st.unload={t:u}; hideMenu(); refresh(); }]);
   if (G.obj.evac && G.day>=G.obj.evac && (G.map[u.y][u.x]==='faille' || (!G.faille.length && u.x===0))) items.push(['Évacuer',()=>{ G.units=G.units.filter(z=>z!==u); G.evac++; logMsg(`${U(u).n} évacue par la Faille.`,'O'); hideMenu(); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); checkWin(); },'gold']);
-  const tt=G.map[u.y][u.x]; if (G.obj.evac && U(u).cap && TINFO[tt].prop && tt!=='qg' && G.own[u.y][u.x]==='O') items.push(['Détruire le bâtiment',()=>{ G.map[u.y][u.x]='ruines'; G.own[u.y][u.x]=null; G.burned++; terrainDirty=true; logMsg('Terre brûlée : bâtiment détruit.','O'); finishUnit(u); },'red']);
+  const tt=G.map[u.y][u.x]; if (G.obj.evac && U(u).cap && TINFO[tt].prop && tt!=='qg' && G.own[u.y][u.x]==='O') items.push([tt==='entrepot'?"Brûler l'entrepôt d'armes":'Détruire le bâtiment',()=>{ if (G.map[u.y][u.x]==='entrepot') G.entBurned=true; G.map[u.y][u.x]='ruines'; G.own[u.y][u.x]=null; G.burned++; terrainDirty=true; logMsg('Terre brûlée : bâtiment détruit.','O'); finishUnit(u); },'red']);
   items.push(['Attendre',()=>finishUnit(u)]); items.push(['Annuler',()=>cancel()]);
   st.mode='action'; showMenu(items);
 }
@@ -298,6 +300,7 @@ async function aiTurn(){
   if (G.over || G.turn!=='A') return; st.busy=true; refresh();
   await sleep(500);
   const ch=aiPowerChoice('A'); if (ch){ usePower('A',ch,aiPicks('A',ch)); await powerAnim('A',ch); await tuto('powEnnemi'); terrainDirty=true; refresh(); }
+  if (aiProduce('A').length){ refresh(); await sleep(250); } // produire d'abord, tant que les usines sont libres
   let guard=0;
   while(!G.over && guard++<120){
     const list=G.units.filter(u=>u.side==='A'&&!u.done).sort((a,b)=>(isIndirect(b)-isIndirect(a))||(U(b).cost-U(a).cost));
@@ -321,7 +324,7 @@ function afterTurnStart(){
   if (typeof CAMP!=='undefined' && CAMP && C.cur==='M11B' && G.turn==='O' && G.day===3 && !G.evtM11B){ G.evtM11B=true; st.busy=true; playScene('M11B','pendant').then(()=>{ st.busy=false; refresh(); }); } banner(G.turn==='O'?`Jour ${G.day} — Hégémonie d'Ostral`:"Royaumes d'Aldaria", G.turn); terrainDirty=true; refresh(); if (G.turn==='A') setTimeout(aiTurn, 700); }
 function banner(txt,side){ const b=$('banner'); b.textContent=txt; b.className=side==='O'?'ost on':'ald on'; clearTimeout(b._t); b._t=setTimeout(()=>b.className=b.className.replace(' on',''),1300); }
 function onGameEnd(){ refresh(); if (!CAMP && G.winner==='O') stat('escarmouches'); sfx(G.winner==='O'?'victoire':'defaite'); playMusic('menu'); if (CAMP) return campaignGameEnd(); setTimeout(async()=>{ await showResult(G.winner==='O', G.why==='abandon'?'Partie abandonnée':'Escarmouche'); $('endt').textContent=G.winner==='O'?'Victoire !':'Défaite…'; $('endt').className=G.winner==='O'?'ost':'ald';
-  $('endp').textContent=(G.why==='abandon'?'Tu as quitté la partie.':G.why==='qg'?(G.winner==='O'?'Le QG ennemi est capturé.':'Aldaria a pris ton QG.'):(G.winner==='O'?"L'armée ennemie est anéantie.":'Ton armée a été détruite.'))+` (jour ${G.day})`; { const L=VICDEF[G.gen.O==='corwinO'?'corwin':G.gen.O]; if (L) $('endp').textContent += ' — « '+L[G.winner==='O'?0:1][1]+' »'; }
+  $('endp').textContent=(G.why==='evac'?'Pas assez d\'unités évacuées.':G.why==='abandon'?'Tu as quitté la partie.':G.why==='qg'?(G.winner==='O'?'Le QG ennemi est capturé.':'Aldaria a pris ton QG.'):(G.winner==='O'?"L'armée ennemie est anéantie.":'Ton armée a été détruite.'))+` (jour ${G.day})`; { const L=VICDEF[G.gen.O==='corwinO'?'corwin':G.gen.O]; if (L) $('endp').textContent += ' — « '+L[G.winner==='O'?0:1][1]+' »'; }
   $('endimg').src=portrait(G.gen[G.winner], G.winner==='O'?'joie':'joie'); show('mend'); }, 700); }
 // ---------- boutons ----------
 $('bend').onclick=()=>{ if (st.busy||G.turn!=='O') return; st.sel=null; st.mode='idle'; hideMenu(); endTurn(); afterTurnStart(); };

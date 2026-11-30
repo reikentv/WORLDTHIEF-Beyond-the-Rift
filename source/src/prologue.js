@@ -7,7 +7,7 @@ const PRO_CP = {cp_defile:[18,6], cp_pont:[15,8], cp_ville:[10,5], cp_crevasses:
 // --- mission gagnée : pas de loyauté, pas de révélation, la mission suivante du prologue ---
 const _missionWon = missionWon;
 missionWon = async function(id){
-  if (!/^P\d/.test(id)) return _missionWon(id);
+  if (!/^P\d/.test(id)){ if (id!=='M8' && C.f.m8Left>0) C.f.m8Left--; return _missionWon(id); }
   C.done.push(id); C.cur=null; C.mid=null; C.pro=Math.max(C.pro||0, +id[1]); saveC();
   await playScene(id,'apres');
   if (id==='P4'){ await playScene('PRO_FIN'); C.f.proFini=true; }
@@ -21,7 +21,7 @@ document.querySelectorAll('#mdiff [data-d]').forEach(b=>b.onclick=async()=>{ hid
     await choose('Le prologue', 'Tu as déjà terminé une campagne. Rejouer le prologue « Le monde qui s\'éteint », ou commencer directement l\'invasion ?',[
       ['Jouer le prologue',()=>{ skip=false; }],['Passer le prologue',()=>{ skip=true; }]],'malvek');
     if (skip){ C.pro=4; C.f.proPasse=true; saveC(); await playScene('PRO_FIN'); return advance(); } }
-  await playScene('PRO_INTRO'); advance(); });
+  playMusic('prologue', true); await playScene('PRO_INTRO'); advance(); });
 // --- tutoriels : ceux de M0 passent dans la 1re mission du prologue ---
 const _mt2 = missionTutos;
 missionTutos = async function(id){
@@ -46,8 +46,7 @@ const _cm3=computeMarks; computeMarks=function(){ _cm3(); if (!G || !G.obj || !G
 const _objText = typeof objText==='function' ? objText : null;
 if (_objText) objText = function(){ if (G && G.obj && G.obj.march) return 'Rejoindre la Faille, à l\'ouest. Aucun ennemi en vue.'; if (G && G.obj && G.obj.escort==='expe') return `Escorter l'expédition Moll jusqu'au poste : ${G.escortIn}/2 chariots arrivés (2 perdus = défaite).`; return _objText(); };
 // les émeutiers : des gens d'Ostral, pas des soldats d'Aldaria
-const _updInfo=updateInfo; updateInfo=function(){ _updInfo(); if (!G || G.gen.A!=='emeutiers') return;
-  const el=$('info'); const t=el.querySelector('.t.ald'); if (t) t.innerHTML=t.innerHTML.replace(/^[^<]+/, 'Émeutiers '); };
+
 // --- tutoriel interactif en 9 étapes (1re mission du prologue) : les émeutiers ne bougent pas avant l'étape 8 ---
 ITUT.intro=[
   {w:'kessler',e:'joie',t:"Clique sur une de tes unités, ou attrape-la avec la souris.",done:()=>!!st.sel},
@@ -65,3 +64,10 @@ const _itShow=itShow; itShow=function(){ if (IT.k==='intro' && IT.i===5 && G) IT
 const _aiTurn=aiTurn; aiTurn=async function(){ if (IT.k==='intro' && IT.i<7 && G && G.turn==='A'){ st.busy=false; endTurn(); afterTurnStart(); return; } return _aiTurn(); };
 // --- anciennes sauvegardes : le prologue est considéré comme fait ---
 const _upg=upgradeSave; upgradeSave=function(c){ _upg(c); if (c.pro==null) c.pro=4; return c; };
+
+// les émeutiers ont leurs propres unités (noms et fiches d'archives à part)
+const _addUnitE = addUnit;
+addUnit = function(key, side, x, y, hp){ if (G && G.gen && G.gen.A==='emeutiers' && side==='A' && UNITS[key+'E']) key=key+'E'; return _addUnitE(key, side, x, y, hp); };
+// musique du prologue : elle remplace les thèmes des généraux pendant les 4 missions
+const _pmP = playMusic;
+playMusic = function(name, force){ if (name!=='menu' && name!=='prologue' && typeof CAMP!=='undefined' && CAMP && C && C.cur && /^P\d/.test(C.cur)) name='prologue'; return _pmP(name, force); };

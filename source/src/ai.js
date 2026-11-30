@@ -34,6 +34,7 @@ function aiPlan(u){
     for (const e of enemies) if (isIndirect(e)){ const d=dist(x,y,e.x,e.y); if (d>=U(e).rng[0]&&d<=U(e).rng[1]+U(e).mv) s-=40; }
     if (isIndirect(u)){ const near=Math.min(...enemies.map(e=>dist(x,y,e.x,e.y)),99); if (near<U(u).rng[0]) s-=300; if (near<=U(u).rng[1]+1) s+=150; }
     if (U(u).rng[1]===0) s=-dv*40+terr; // soutien : suivre l'armée
+    if (BUILDS[G.map[y][x]] && G.own[y][x]===side && !G.units.some(e=>e.side!==side && dist(e.x,e.y,x,y)===1)) s-=500;
     consider(s,[x,y],'wait'); }
   return {best,R};
 }
@@ -82,14 +83,25 @@ function aiPicks(side, lvl){
   return null;
 }
 function aiProduce(side){
-  const out=[];
+  const out=[]; G.airSave=G.airSave||{O:false,A:false};
+  // avions : avec une base libre, l'IA met de l'argent de côté une fois sur trois
+  const bases=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='base' && G.own[y][x]===side && !unitAt(x,y)) bases.push([x,y]);
+  let saving=false;
+  const airCap = side==='A' && G.units.filter(u=>u.side==='A'&&U(u).fam==='air').length>=2; // Aldaria : 2 avions en vol au plus
+  if (bases.length && !airCap){ const [bx,by]=bases[0]; const air=buildList(side,bx,by).filter(o=>o.def.fam==='air');
+    const ok=air.filter(o=>o.ok);
+    if (G.airSave[side] && ok.length){ produce(side,ok[0].def,bx,by); out.push([bx,by]); G.airSave[side]=false; }
+    else if (!G.airSave[side] && air.some(o=>!o.ok && !o.why) && Math.random()<(side==='A'?1/6:1/3)) G.airSave[side]=true; // Aldaria épargne deux fois moins souvent
+    saving = G.airSave[side] && G.units.filter(u=>u.side===side).length>=4; }
+  if (saving) return out;
   for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){
     const t=G.map[y][x]; if (!BUILDS[t] || G.own[y][x]!==side || unitAt(x,y)) continue;
+    if (t==='base' && side==='A' && (airCap || Math.random()<.5)) continue; // Aldaria : une base ne produit qu'un tour sur deux, et 2 avions en vol au plus
     const list=buildList(side,x,y).filter(o=>o.ok); if (!list.length) continue;
     const enemyAir=G.units.some(o=>o.side!==side&&U(o).fam==='air'), myAA=G.units.filter(o=>o.side===side&&U(o).fam==='aa').length;
     let pick=null;
     if (enemyAir && myAA<2) pick=list.find(o=>o.def.fam==='aa');
-    if (!pick){ const w={inf:3,infl:3,ecl:2,choc:3,art:2,aa:1,air:2,sout:0,nav:2};
+    if (!pick){ const w={inf:3,infl:3,ecl:2,choc:3,art:2,aa:1,air:side==='A'?1:2,sout:0,nav:2};
       const opts=list.filter(o=>w[o.def.fam]>0); let tot=opts.reduce((a,o)=>a+w[o.def.fam],0), r=Math.random()*tot;
       for (const o of opts){ r-=w[o.def.fam]; if (r<=0){ pick=o; break; } } if (!pick) pick=opts[0]; }
     if (pick){ produce(side,pick.def,x,y); out.push([x,y]); } }

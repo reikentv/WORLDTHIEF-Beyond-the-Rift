@@ -2,15 +2,18 @@
 // ======================= TUTORIELS INTERACTIFS : bulle non bloquante, cible qui clignote, étape validée par l'action =======================
 const ITUT = {
   jauge:[
-    {w:'kessler',e:'joie',t:"Ma jauge est à moitié ! Regarde-la sous mon portrait.",el:'meterO',done:()=>IT.tick>6},
-    {w:'kessler',e:'determination',t:"Clique sur « Petit » pour lancer le petit pouvoir. Pleine, elle débloquera le grand.",el:'bp',done:()=>!!G.power.O},
-    {w:'kessler',e:'joie',t:"Voilà. Le petit pouvoir prend la moitié de la barre (un peu plus si elle était presque pleine). Le reste est gardé.",done:()=>IT.tick>10}],
+    {w:'@gen',e:'neutre',t:"La jauge est à moitié. Elle se trouve sous le portrait du général.",el:'meterO',done:()=>IT.tick>6},
+    {w:'@gen',e:'determination',t:"Clique sur « Petit » pour lancer le petit pouvoir. Pleine, elle débloquera le grand.",el:'bp',done:()=>!!G.power.O},
+    {w:'@gen',e:'neutre',t:"Voilà. Le petit pouvoir prend la moitié de la barre (un peu plus si elle était presque pleine). Le reste est gardé.",done:()=>IT.tick>10}],
   naval:[
     {w:'veyne',e:'neutre',t:"Un navire transporte deux unités terrestres. Amène une infanterie sur une case de terre à côté de lui : elle peut embarquer.",tiles:()=>G.units.filter(u=>u.side==='O'&&U(u).naval&&U(u).trans).map(u=>[u.x,u.y]),done:()=>G.units.some(u=>u.side==='O'&&U(u).naval&&u.cargo.length)},
     {w:'veyne',e:'neutre',t:"Déplace le navire le long de la côte, puis choisis « Débarquer » pour poser tes troupes.",tiles:()=>G.units.filter(u=>u.side==='O'&&U(u).naval&&u.cargo.length).map(u=>[u.x,u.y]),done:()=>IT.unloaded}],
   retraite:[
     {w:'varenko',e:'neutre',t:"Tenez jusqu'au dernier jour. À partir du jour indiqué, une unité sur la Faille (ou au bord ouest) peut « Évacuer ».",tiles:()=>G.faille.length?G.faille:[...Array(G.H).keys()].map(y=>[0,y]),done:()=>G.day>=(G.obj.evac||99)},
     {w:'varenko',e:'determination',t:"L'évacuation est ouverte. Amène une unité sur la case qui clignote et choisis « Évacuer ».",tiles:()=>G.faille.length?G.faille:[...Array(G.H).keys()].map(y=>[0,y]),done:()=>(G.evac||0)>0}],
+  retraite8:[
+    {w:'varenko',e:'neutre',t:"L'entrepôt d'armes d'abord : amène une infanterie dessus et choisis « Brûler l'entrepôt d'armes ».",tiles:()=>{ const o=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='entrepot') o.push([x,y]); return o; },done:()=>!!G.entBurned||G.day>=(G.obj.evac||99)},
+    {w:'varenko',e:'determination',t:"À partir du jour 7, fais passer au moins cinq unités par la Faille (« Évacuer »). Chaque autre bâtiment brûlé sera récompensé.",tiles:()=>G.faille,done:()=>(G.evac||0)>=(G.obj.minEvac||5)}],
   liberation:[
     {w:'varenko',e:'neutre',t:"La prison est la ville qui clignote. Amène une infanterie dessus et choisis « Capturer ».",tiles:()=>G.obj.prison?[G.obj.prison]:[],done:()=>!!G.obj.prison && !!G.capt[G.obj.prison[0]+','+G.obj.prison[1]]},
     {w:'varenko',e:'determination',t:"Encore un tour sur la prison, et elle est à nous. Protège ton unité.",tiles:()=>G.obj.prison?[G.obj.prison]:[],done:()=>G.over}],
@@ -21,7 +24,8 @@ function itStart(k){
   IT.k=k; IT.i=0; IT.tick=0; IT.unloaded=false; itShow();
 }
 function itShow(){ const s=ITUT[IT.k][IT.i]; const b=$('itut');
-  b.querySelector('img').src=pimg(s.w,s.e); b.querySelector('.who').textContent=NOMS[s.w]; b.querySelector('.txt').textContent=s.t;
+  const w = s.w==='@gen' ? ({corwinO:'corwin',pipE:'pip'}[G.gen.O]||G.gen.O) : s.w;
+  b.querySelector('img').src=pimg(w,s.e); b.querySelector('.who').textContent=NOMS[w]||GEN[G.gen.O].n; b.querySelector('.txt').textContent=s.t;
   b.querySelector('.st').textContent=`Étape ${IT.i+1} / ${ITUT[IT.k].length}`; b.classList.add('on');
   document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); if (s.el && $(s.el)) $(s.el).classList.add('blinkT'); }
 function itEnd(){ TSEEN['i_'+IT.k]=1; try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){}
@@ -36,7 +40,7 @@ const _cm2=computeMarks; computeMarks=function(){ _cm2(); if (!IT.k || !G) retur
 const _sayFull=sayFull; sayFull=function(txt){ _sayFull(txt); if (G && G.turn==='O' && !G.power.O) itStart('jauge'); };
 const _mt=missionTutos; missionTutos=async function(id){ await _mt(id);
   if (G.units.some(u=>u.side==='O'&&U(u).naval&&U(u).trans)) itStart('naval');
-  else if (G.obj.evac) itStart('retraite');
+  else if (G.obj.evac) itStart(G.obj.minEvac?'retraite8':'retraite');
   else if (G.obj.prison) itStart('liberation');
   if (id==='M0') openTable(true); };
 // le débarquement n'a pas d'autre trace : on l'écoute dans le journal
