@@ -15,7 +15,10 @@ import (
 )
 
 // Version du jeu embarquée dans le lanceur (comparée au dernier « release » GitHub).
-const Version = "1.12"
+const Version = "1.12.1"
+
+// Variant : "triche" pour la version avec le mode Admin (fixé à la compilation)
+var Variant = ""
 const repoAPI = "https://api.github.com/repos/reikentv/WORLDTHIEF-Beyond-the-Rift/releases/latest"
 // Secours sans « release » : un fichier version.json à la racine du dépôt.
 const versionJSON = "https://raw.githubusercontent.com/reikentv/WORLDTHIEF-Beyond-the-Rift/main/version.json"
@@ -80,7 +83,8 @@ func checkUpdate() bool {
 	if resp, err := cl.Do(req); err == nil {
 		if resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(&rel) == nil {
 			for _, a := range rel.Assets {
-				if strings.HasSuffix(strings.ToLower(a.Name), ".exe") {
+				n := strings.ToLower(a.Name)
+				if strings.HasSuffix(n, ".exe") && strings.Contains(n, "triche") == (Variant == "triche") {
 					url = a.URL
 					break
 				}
@@ -92,6 +96,7 @@ func checkUpdate() bool {
 		var vj struct {
 			Version string `json:"version"`
 			URL     string `json:"url"`
+			URLT    string `json:"url_triche"`
 		}
 		r, err := cl.Get(versionJSON)
 		if err != nil {
@@ -103,6 +108,9 @@ func checkUpdate() bool {
 			return false
 		}
 		rel.Tag, url = vj.Version, vj.URL
+		if Variant == "triche" {
+			url = vj.URLT
+		}
 	}
 	if !newer(rel.Tag, Version) {
 		return false

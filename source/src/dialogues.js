@@ -340,3 +340,11 @@ playScene = (old => function(key, part='avant'){
   if (key==='M20bis' && C && C.f && C.f.rations && C.f.rations!=='combat') return Promise.resolve();
   if (key==='M20bis' && part==='avant' && C && C.f && C.f.rations==='combat') return Promise.resolve();   // déjà joué dans l'interlude
   return old(key, part); })(playScene);
+
+// ---------- Corwin compte ses pertes (Le Comptoir de Corwin) ----------
+newGame = (old => function(cfg){ const r=old(cfg); G.valA0=G.units.filter(u=>u.side==='A').reduce((s,u)=>s+U(u).cost,0); G.lossA=0; return r; })(newGame);
+kill = (old => function(u, by){ const side=u.side, cost=U(u).cost; const r=old(u, by);
+  if (side==='A' && G && !G.over){ G.lossA=(G.lossA||0)+cost;
+    if (typeof CAMP!=='undefined' && CAMP && C && C.cur==='M12B' && G.valA0 && G.lossA*2>=G.valA0 && !C.f.corwinOffre){
+      const go=()=>{ if (!G || G.over || C.f.corwinOffre) return; if (G.turn!=='O' || st.busy){ setTimeout(go,400); return; } corwinDeal(true); }; setTimeout(go,400); } }
+  return r; })(kill);

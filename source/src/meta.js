@@ -283,10 +283,15 @@ function campaignGameEnd(){
 // Corwin propose un arrangement à mi-capture de son QG (M12 B)
 function onCapture(u,k,c){
   if (!CAMP || C.cur!=='M12B' || u.side!=='O' || C.f.corwinOffre || C.st.corwin!=='ennemi') return;
-  const [x,y]=k.split(',').map(Number); if (G.map[y][x]!=='qg' || G.own[y][x]!=='A' || c.left!==10) return;
+  // dès qu'une de nos unités commence à capturer son QG, quels que soient ses PV
+  const [x,y]=k.split(',').map(Number); if (G.map[y][x]!=='qg' || G.own[y][x]!=='A') return;
+  corwinDeal(false); }
+// ou dès que ses pertes valent la moitié de son armée de départ : un mercenaire compte en écus
+function corwinDeal(parPertes){
+  if (!CAMP || C.cur!=='M12B' || C.f.corwinOffre || C.st.corwin!=='ennemi' || !G || G.over) return;
   C.f.corwinOffre='vu'; st.busy=true;
   const p8=C.f.mercsRelaches?6000:8000, p10=C.f.mercsRelaches?7500:10000;
-  playScene('CORWIN').then(()=>choose("L'offre de Corwin",`Fonds de la mission : ${money(G.funds.O)}.`,[
+  (parPertes ? playLines([say('corwin',"Bon. Ça commence à me coûter plus cher que ça ne me rapporte. On discute ?",'doute')]) : Promise.resolve()).then(()=>playScene('CORWIN')).then(()=>choose("L'offre de Corwin",`Fonds de la mission : ${money(G.funds.O)}.`,[
     ['Payer '+money(p8)+' : il quitte la guerre',()=>{ G.funds.O-=p8; C.st.corwin='parti'; C.f.corwinOffre='paye'; gainRev('R11'); st.busy=false; endGame('O','accord'); }, G.funds.O<p8?'Pas assez de fonds':null],
     ['Payer '+money(p10)+' : il rejoint Ostral',()=>{ G.funds.O-=p10; C.st.corwin='allie'; C.loy.corwin=50; resp('*',-2); C.f.corwinOffre='allie'; gainRev('R11'); st.busy=false; endGame('O','accord'); }, G.funds.O<p10?'Pas assez de fonds':null],
     ['Refuser',()=>{ C.f.corwinOffre='refus'; G.mods.atkA=1.2; st.busy=false; refresh(); }]],'corwin'));
