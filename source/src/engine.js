@@ -178,6 +178,7 @@ function targetsFrom(u, x, y, moved){
 }
 function calcDmg(att, attHp, def, defHp, luck){
   if (G.cheatKill && att.side==='O') return 999; // mode Admin : tue en un coup
+  if (G.cheatInv && def.side==='O') return 0;    // mode Admin : unités invincibles
   const b = baseDmg(att,def); if (!b) return 0;
   const tf = Math.sqrt(techOf(att)/techOf(def));
   const raw = (b+luck) * tf * (disp(attHp)/10) * atkMod(att,def) * defMod(def) * (100 - stars(def)*disp(defHp))/100;
