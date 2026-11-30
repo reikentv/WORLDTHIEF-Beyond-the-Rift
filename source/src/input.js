@@ -2,10 +2,11 @@
 // ======================= CLAVIER ET MANETTE : actions réglables (onglet Touches des Options) =======================
 const ACTIONS = [
   ['confirmer','Confirmer / sélectionner','Enter',0], ['annuler','Annuler / retour','Escape',1], ['finTour','Fin du tour',' ',9],
-  ['petit','Petit pouvoir','q',4], ['grand','Grand pouvoir','e',5], ['suivante','Unité suivante','Tab',2],
+  ['petit','Petit pouvoir','x',4], ['grand','Grand pouvoir','c',5], ['suivante','Unité suivante','Tab',2],
   ['haut','Curseur haut','ArrowUp',12], ['bas','Curseur bas','ArrowDown',13], ['gauche','Curseur gauche','ArrowLeft',14], ['droite','Curseur droite','ArrowRight',15],
   ['options','Options','o',8]];
 OPT.keys = Object.assign(Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]])), OPT.keys||{});
+if (OPT.keys.petit==='q' && OPT.keys.grand==='e' && !OPT.keysV2){ OPT.keys.petit='x'; OPT.keys.grand='c'; } OPT.keysV2=1;
 OPT.pad  = Object.assign(Object.fromEntries(ACTIONS.map(a=>[a[0],a[3]])), OPT.pad||{});
 const keyName = k => ({' ':'Espace','Enter':'Entrée','Escape':'Échap','Tab':'Tab','ArrowUp':'↑','ArrowDown':'↓','ArrowLeft':'←','ArrowRight':'→'}[k] || (k.length===1?k.toUpperCase():k));
 const PADN = ['A','B','X','Y','LB','RB','LT','RT','Select','Start','Stick G','Stick D','Croix ↑','Croix ↓','Croix ←','Croix →'];
@@ -42,7 +43,7 @@ function doAction(a){
   if (a==='haut') cursorMove(0,-1); else if (a==='bas') cursorMove(0,1); else if (a==='gauche') cursorMove(-1,0); else if (a==='droite') cursorMove(1,0);
   else if (a==='confirmer'){ const h=st.hover||{x:0,y:0}; clickTile(h.x,h.y); }
   else if (a==='annuler') cancel();
-  else if (a==='finTour'){ if (st.mode==='idle' && Date.now()-LASTBUSY>=3000) requestEndTurn(); }
+  else if (a==='finTour'){ if (st.mode==='idle' && Date.now()-LASTBUSY>=(st.warnT&&Date.now()-st.warnT<1500?1000:300)) requestEndTurn(); }
   else if (a==='petit') powerClick('p'); else if (a==='grand') powerClick('g');
   else if (a==='suivante') nextUnit();
   else if (a==='options') $('bopt').onclick();

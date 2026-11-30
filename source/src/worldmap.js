@@ -126,18 +126,27 @@ function wmDraw(){
   const R=regionRect(arc); const all=Object.keys(PLACE).filter(id=>(kind==='O')===/^P/.test(id) && MIS[id] && !/^F/.test(id));
   WM.marks=[];
   for (const id of all){ const p=PLACE[id], px=p[0]*S, py=p[1]*S; if (kind==='A' && !WM.final && px<R.x0) continue;
-    const isDone=done.includes(id); if (isDone || ch.includes(id)) continue; if (C.done.some(d=>d!==id && PLACE[d] && PLACE[d][0]===p[0]&&PLACE[d][1]===p[1])) continue;
+    const isDone=done.includes(id); if (isDone || ch.includes(id)) continue; if (kind==='A' && !WM.final && arcOfMission(id)>arc) continue; // missions des arcs suivants : cachées if (C.done.some(d=>d!==id && PLACE[d] && PLACE[d][0]===p[0]&&PLACE[d][1]===p[1])) continue;
     sq(px,py,'#7a7684',4*sz+2); if (v.z>=1.6) lbl(px,py+7*sz+3,PLACEN[id]||nameOf(id),'#b8b4c4','rgba(20,14,30,.75)'); WM.marks.push({id,px,py,kind:'futur'}); }
   for (const id of done){ const p=placeOf(id), px=p[0]*S, py=p[1]*S; sq(px,py,'#7a5ad8',4*sz+2);
-    x.strokeStyle='#1a1424'; x.lineWidth=2*sz; x.beginPath(); x.moveTo(px+5*sz,py); x.lineTo(px+5*sz,py-16*sz); x.stroke(); x.fillStyle='#b08cf8'; x.beginPath(); x.moveTo(px+5*sz,py-16*sz); x.lineTo(px+15*sz,py-12*sz); x.lineTo(px+5*sz,py-8*sz); x.fill();
+    { const ck=(w,c)=>{ x.strokeStyle=c; x.lineWidth=w; x.lineCap='round'; x.lineJoin='round'; x.beginPath(); x.moveTo(px-3.5*sz,py); x.lineTo(px-1*sz,py+3*sz); x.lineTo(px+4.5*sz,py-4*sz); x.stroke(); };
+      ck(4.5*sz,'#1a1424'); ck(2.2*sz,'#f4f0ff'); x.lineCap='butt'; }
     if (v.z>=1.6) lbl(px,py+7*sz+3,PLACEN[id]||nameOf(id),'#c8b8ff','rgba(20,14,30,.8)'); WM.marks.push({id,px,py,kind:'fait'}); }
   for (const id of ch){ const p=placeOf(id); if (!p) continue; const px=p[0]*S, py=p[1]*S;
     for (const [r,a] of [[14,1],[19,.55],[24,.25]]){ x.strokeStyle=`rgba(240,200,80,${a*(.6+.4*pulse)})`; x.lineWidth=3*sz+1; x.beginPath(); x.arc(px,py,(r+pulse*3)*sz+r*.4,0,7); x.stroke(); }
     sq(px,py,'#d84a3a',5*sz+2); lbl(px,py+14*sz+8,nameOf(id),'#ffde78','rgba(40,26,10,.92)'); WM.marks.push({id,px,py,kind:'choix'}); }
   // noms de régions (vue d'ensemble)
   if (kind==='A' && v.z<1.6){ const fs=Math.round(20*sz+4); x.font=`bold ${fs}px sans-serif`; x.textAlign='center';
-    REG.forEach((g,i)=>{ if (!WM.final && i+1>arc) return; const cx=(g.x0+g.x1)/2*S; const w=g.n.split(' '), h=Math.ceil(w.length/2); const lines=[w.slice(0,h).join(' '), w.slice(h).join(' ')];
-      lines.forEach((ln,j)=>{ const y=24*S+j*fs*1.1; x.fillStyle='rgba(20,14,30,.7)'; x.fillText(ln,cx+2*sz,y+2*sz); x.fillStyle='rgba(255,255,255,.62)'; x.fillText(ln,cx,y); }); });
+    REG.forEach((g,i)=>{ if (!WM.final && i+1>arc) return; const w=g.n.split(' '), h=Math.ceil(w.length/2); const lines=[w.slice(0,h).join(' '), w.slice(h).join(' ')];
+      // fixe, sur la mer au sud de la région : sous la côte la plus basse de la bande
+      // fixe, sur la mer : la plus grande étendue d'eau de la région, au plus près de son centre
+      if (g.sy==null){ const L=WM.A.land, Wc=WM.A.W, Hc=WM.A.H, c0=(g.x0+g.x1)/2; let best=null;
+        for (const [bw,bh] of [[44,12],[36,11],[30,10]]){ if (best) break;
+          const wet=(X,Y)=>{ for (let yy=Y; yy<Y+bh; yy++) for (let xx=X; xx<X+bw; xx++) if (xx<0||yy<0||xx>=Wc||yy>=Hc||L[yy*Wc+xx]) return false; return true; };
+          for (let Y=0; Y+bh<=Hc; Y++) for (let X=Math.max(0,g.x0-8); X+bw<=Math.min(Wc,g.x1+8); X+=2) if (wet(X,Y)){ const d=Math.abs(X+bw/2-c0)+Math.abs(Y+bh/2-Hc/2)*.3; if (!best||d<best.d) best={d,x:X+bw/2,y:Y+bh/2-1}; } }
+        g.sx=best?best.x:c0; g.sy=best?best.y:5; }
+      const cx=g.sx*S;
+      lines.forEach((ln,j)=>{ const y=g.sy*S+(j-.5)*fs*1.1+fs*.35; x.fillStyle='rgba(20,14,30,.7)'; x.fillText(ln,cx+2*sz,y+2*sz); x.fillStyle='rgba(255,255,255,.62)'; x.fillText(ln,cx,y); }); });
     x.textAlign='left'; }
   if (kind==='O' && v.z<2){ x.font=`bold ${Math.round(24*sz+4)}px sans-serif`; x.textAlign='center'; x.fillStyle='rgba(255,255,255,.5)'; x.fillText("OSTRAL",80*S,10*S); x.textAlign='left'; }
   x.restore();
@@ -148,8 +157,7 @@ const WMC={key:null,c:null};
 function wmConquest(kind,done){ const key=kind+done.join(','); if (WMC.key===key) return WMC.c; const W0=kind==='O'?WM.O:WM.A; if (!W0) return null;
   const c=document.createElement('canvas'); c.width=W0.W*WS; c.height=W0.H*WS; const x=c.getContext('2d'); const m=new Uint8Array(W0.W*W0.H);
   for (const id of done){ const [px,py]=placeOf(id); for (let dy=-15;dy<=15;dy++) for (let dx=-15;dx<=15;dx++){ const X=px+dx, Y=py+dy; if (X<0||Y<0||X>=W0.W||Y>=W0.H||dx*dx+dy*dy>225||!W0.land[Y*W0.W+X]) continue; m[Y*W0.W+X]=1; } }
-  for (let y=0;y<W0.H;y++) for (let X=0;X<W0.W;X++){ if (!m[y*W0.W+X]) continue; x.fillStyle='rgba(150,110,240,.22)'; x.fillRect(X*WS,y*WS,WS,WS);
-    const edge=[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>!m[(y+b)*W0.W+X+a]); if (edge && (X+y)%2===0){ x.fillStyle='rgba(196,170,255,.85)'; x.fillRect(X*WS,y*WS,WS,WS); } }
+  x.fillStyle='rgba(150,70,255,.5)'; for (let y=0;y<W0.H;y++) for (let X=0;X<W0.W;X++){ if (m[y*W0.W+X]) x.fillRect(X*WS,y*WS,WS,WS); }
   WMC.key=key; WMC.c=c; return c; }
 // ---------- interactions ----------
 function wmPick(ev){ const c=$('wm'), r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1, v=WM.view, {w,h}=canvasSize();

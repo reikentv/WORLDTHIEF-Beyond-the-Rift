@@ -71,7 +71,7 @@ cv.addEventListener('mousedown', e=>{
   if (e.button!==0 || !canAct()) return;
   const t=tileFromEvent(e); if (!inMap(t.x,t.y)) return; const u=unitAt(t.x,t.y);
   if (!(st.mode==='idle'||st.mode==='move')) return;
-  if (u && u.side==='O' && !u.done){ if (st.sel!==u){ st.sel=u; st.R=reach(u); st.mode='move'; sfx('select'); }
+  if (u && u.side==='O' && !u.done){ if (st.sel!==u){ st.sel=u; st.R=reach(u); st.mode='move'; sfx('select'); st.justSel=true; } else st.justSel=false;
     st.path=[[u.x,u.y]]; st.drag={u,x0:t.x,y0:t.y,moved:false}; refresh(); }
 });
 cv.addEventListener('mousemove', e=>{
@@ -99,9 +99,20 @@ window.addEventListener('mouseup', async e=>{
     st.path=null; st.mode='action'; st.R=null;
     const f=forecast(u,A.e,u.x,u.y); const lo=Math.min(disp(A.e.hp),Math.floor(f.lo/10)), hi=Math.min(disp(A.e.hp),Math.ceil(f.hi/10));
     showMenu([[`Attaquer (−${lo} à −${hi} PV)`,()=>doAttack(u,A.e),'red'],['Annuler',()=>cancel()]]); refresh(); return; }
-  const r=st.R && st.R[t.x+','+t.y];
+  st.justSel=false;
+  let r=st.R && st.R[t.x+','+t.y];
   if (r && r.end){ await moveTo(t.x,t.y); return; }
+  // relâché hors de la zone : l'unité va à la dernière case valide du trait
+  if (st.path && st.R) for (let i=st.path.length-1;i>0;i--){ const [px,py]=st.path[i], q=st.R[px+','+py]; if (q && q.end && !unitAt(px,py)){ st.path=st.path.slice(0,i+1); await moveTo(px,py); return; } }
   cancel();
 });
 cv.addEventListener('click', e=>{ if (suppressClick){ suppressClick=false; e.stopImmediatePropagation(); } }, true);
 // le simple survol en mode déplacement dessine aussi le trait
+
+// clic en dehors d'un menu : il se ferme
+document.addEventListener('mousedown', e=>{
+  const m=$('menu'); if (m.style.display==='flex' && !m.contains(e.target) && e.target!==cv && G && st.mode==='action'){
+    if (st.sel && !st.sel.atkN && st.pending) waitUnit(); else if (st.sel && !st.pending && !st.sel.atkN) cancel(); }
+  const md=e.target.classList && e.target.classList.contains('modal') ? e.target : null;
+  if (md && ['mprod','mopt','mhelp','mtab','mkeys','mrevs'].includes(md.id)) hide(md.id);
+}, true);

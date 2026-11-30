@@ -42,6 +42,9 @@ const unitAt = (x,y) => G.units.find(u=>u.x===x&&u.y===y);
 const disp = hp => Math.ceil(hp/10);
 const dist = (a,b,c,d) => Math.abs(a-c)+Math.abs(b-d);
 const isIndirect = u => U(u).rng[0]>1;
+const isFoot = u => ['inf','infl'].includes(U(u).fam);
+// portée réelle depuis une case : une unité à pied sur une montagne gagne +1 portée max
+function rngAt(u,x,y){ const [a,b]=U(u).rng; if (!b) return [a,b]; return (isFoot(u) && G.map[y] && G.map[y][x]==='montagne') ? [a,b+1] : [a,b]; }
 const isMachine = u => !['inf','infl'].includes(U(u).fam);
 function nearFaille(x,y,r=3){ return G.faille.some(([a,b])=>dist(a,b,x,y)<=r); }
 function genOf(side){ const g=G.gen[side]; return TRAITRE[g]||g; }
@@ -67,7 +70,9 @@ function mvOf(u){
   if (pw(s,'kessler')==='p' && ground) m+=1;
   if (pw(s,'gaspard')==='g' && U(u).cav) m+=1;
   if (G.eff.first===u.id) m+=1;
-  return m;
+  // une unité à pied qui commence son tour sur une montagne perd 1 PM pour en redescendre
+  if (isFoot(u) && u.ox!=null && G.map[u.oy] && G.map[u.oy][u.ox]==='montagne') m-=1;
+  return Math.max(1,m);
 }
 function canCarry(t, u){
   const d=U(t); if (!d.trans || t.side!==u.side || t===u) return false;
@@ -165,7 +170,7 @@ function smoked(u){ return G.eff.smoke.some(z=>z.side===u.side && dist(z.x,z.y,u
 function targetsFrom(u, x, y, moved){
   if (U(u).rng[1]===0) return [];
   if (moved==null) moved = (u.mvUsed||0)>0 || x!==u.x || y!==u.y;
-  const [a,b]=U(u).rng; const V=visibleSet(u.side); const aa=U(u).fam==='aa';
+  const [a,b]=rngAt(u,x,y); const V=visibleSet(u.side); const aa=U(u).fam==='aa';
   return G.units.filter(o=>{ if (o.side===u.side||!canHit(u,o)) return false; const d=dist(x,y,o.x,o.y); if (d<a||d>b) return false;
     // anti-aérien : au sol à portée 1 seulement ; contre l'aérien à distance seulement s'il n'a pas bougé
     if (aa && d>1 && (U(o).mt!=='air' || moved)) return false;
@@ -184,7 +189,7 @@ function canCounter(att, def, ax, ay){
   if (d===1){ if (isIndirect(def)) return false; }
   else { // tir à distance contre une unité à distance : elle riposte si le tireur est dans sa portée
     if (!isIndirect(att) || !isIndirect(def)) return false;
-    const [a,b]=U(def).rng; if (d<a || d>b) return false;
+    const [a,b]=rngAt(def,def.x,def.y); if (d<a || d>b) return false;
     if (smoked(att)) return false; }
   if (pw(att.side,'gaspard')==='g' && U(att).cav) return false;
   return canHit(def,att);
@@ -280,7 +285,7 @@ function startTurn(side){
   if (G.eff.prime && G.eff.prime.side===side) G.eff.prime=null;
   if (side==='A'){ G.eff.fil.forEach(f=>f.turns--); G.eff.fil=G.eff.fil.filter(f=>f.turns>0); }
   // revenus
-  let inc=0; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.own[y][x]===side && TINFO[G.map[y][x]].prop) inc+=1000;
+  let inc=0; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.own[y][x]===side && TINFO[G.map[y][x]].prop) inc+=G.map[y][x]==='base'?2000:1000;
   if (side==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
   G.funds[side]+=inc;
   if (side==='A' && G.obj.waves && G.obj.waves.includes(G.day)) reinforce();
@@ -310,7 +315,7 @@ function checkWin(){
   if (G.obj.machine && !G.units.some(u=>u.machine)) return endGame('O','machine');
   if (G.obj.conf && G.obj.conf.some(([x,y])=>G.own[y][x]==='A')) return endGame('A','conference');
   if (G.obj.gate && G.units.some(u=>u.side==='A'&&G.map[u.y][u.x]==='faille')) return endGame('A','faille');
-  if (G.obj.march){ if (G.units.some(u=>u.side==='O'&&G.map[u.y][u.x]==='faille')) return endGame('O','marche'); if (!G.units.some(u=>u.side==='O')) return endGame('A','wipe'); return; } // marche sans ennemi
+  if (G.obj.march){ if (!G.units.some(u=>u.side==='O')) return endGame(G.passed?'O':'A', G.passed?'marche':'wipe'); return; } // marche sans ennemi : tout le monde doit traverser
   for (const s of ['O','A']) if (!G.units.some(u=>u.side===s)) { endGame(OPP[s],'wipe'); return; }
 }
 function endGame(winner, why){ if (G.over) return; G.over=true; G.winner=winner; G.why=why; if (typeof onGameEnd==='function') onGameEnd(); }
@@ -411,11 +416,14 @@ function spawnArc3(){
 }
 // les chariots de réfugiés avancent seuls de 4 cases par tour vers notre QG
 function moveEscort(){
-  const hq=hqOf('O'); if (!hq) return;
+  const hq=hqOf('O'); if (!hq) return; const resv=new Set();
   for (const u of G.units.filter(u=>u.escort)){
     if (dist(u.x,u.y,hq[0],hq[1])<=1){ G.units=G.units.filter(z=>z!==u); G.escortIn++; logMsg(G.obj.escort==='expe'?'Un chariot de l\'expédition est arrivé au poste !':'Un chariot de réfugiés est à l\'abri !','O'); continue; }
     const R=reach(u); let b=null;
-    for (const k in R){ const r=R[k]; if (!r.end||(unitAt(r.x,r.y)&&unitAt(r.x,r.y)!==u)||Math.abs(r.x-u.x)+Math.abs(r.y-u.y)>4) continue; const d=dist(r.x,r.y,hq[0],hq[1]); if (!b||d<b.d) b={x:r.x,y:r.y,d}; }
-    if (b){ u.x=b.x; u.y=b.y; } u.done=true; }
+    for (const k in R){ const r=R[k]; if (!r.end||(unitAt(r.x,r.y)&&unitAt(r.x,r.y)!==u)||resv.has(r.x+','+r.y)||Math.abs(r.x-u.x)+Math.abs(r.y-u.y)>4) continue; const d=dist(r.x,r.y,hq[0],hq[1]); if (!b||d<b.d) b={x:r.x,y:r.y,d}; }
+    if (b){ resv.add(b.x+','+b.y);
+      // avec l'interface : le chariot roule case par case (animé au début du tour) ; sinon il est posé directement
+      if (typeof ESC_ANIM!=='undefined' && ESC_ANIM && (b.x!==u.x||b.y!==u.y)) (G.escQ=G.escQ||[]).push({u,path:pathTo(R,b.x,b.y)}); else { u.x=b.x; u.y=b.y; } }
+    u.done=true; }
   checkWin();
 }

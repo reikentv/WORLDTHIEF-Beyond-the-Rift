@@ -34,7 +34,7 @@ function computeMarks(){
   if (u && st.mode==='move' && st.R){
     for (const k in st.R){ const r=st.R[k]; if (r.end) m.push([k, r.load?'rgba(240,200,80,.5)':'rgba(90,160,255,.45)']); }
     const hit={};
-    if (isIndirect(u)){ const [a,b]=U(u).rng; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ const d=dist(x,y,u.x,u.y); if (d>=a&&d<=b) hit[x+','+y]=1; } }
+    if (isIndirect(u)){ const [a,b]=rngAt(u,u.x,u.y); for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ const d=dist(x,y,u.x,u.y); if (d>=a&&d<=b) hit[x+','+y]=1; } }
     else if (U(u).rng[1]>0) for (const k in st.R){ const r=st.R[k]; if (!r.end) continue; for (let y=r.y-U(u).rng[1]; y<=r.y+U(u).rng[1]; y++) for (let x=r.x-U(u).rng[1]; x<=r.x+U(u).rng[1]; x++) if (inMap(x,y)&&!st.R[x+','+y]&&dist(x,y,r.x,r.y)<=U(u).rng[1]) hit[x+','+y]=1; }
     for (const k in hit) m.push([k,'rgba(255,60,60,.28)']);
   }
@@ -80,7 +80,22 @@ function objText(){ const o=G.obj; const s=[];
   if (o.msg) s.push(G.msgKilled?'Messager abattu ✓':'Objectif secondaire : abattre le messager');
   return s.length?'🎯 '+s.join(' · '):''; }
 function sayFull(txt){ tuto('jauge'); if (!txt) return; const b=$('fullsay'); b.textContent='« '+txt+' »'; b.classList.add('on'); clearTimeout(b._t); b._t=setTimeout(()=>b.classList.remove('on'),3500); }
-function onLog(){ const l=$('log'); if (!l||!G) return; l.innerHTML=G.log.slice(0,8).map(e=>`<div><span class="${e.side==='O'?'ost':'ald'}">■</span> ${e.s}</div>`).join(''); }
+function onLog(){ const l=$('log'); if (!l||!G) return; l.innerHTML=G.log.slice(0,40).map(e=>`<div><span class="${e.side==='O'?'ost':'ald'}">■</span> ${e.s}</div>`).join(''); }
+// effets de chaque case, bonus et malus (barre du bas)
+const TEFF = {
+  plaine:'Terrain ouvert : aucune protection particulière.',
+  foret:'<span class="ok">+ Cache les unités dans le brouillard</span> (vues seulement au contact).',
+  montagne:'Unités à pied seulement. <span class="ok">+1 vision · +1 portée</span> · <span class="ko">−1 PM au tour suivant</span> (il faut redescendre).',
+  riviere:'<span class="ko">Aucune défense</span> · à gué pour l\'infanterie (2 PM, 1 pour l\'infanterie lourde) et les glisseurs ; bloque les autres véhicules.',
+  route:'<span class="ok">Déplacement au plus vite</span> · <span class="ko">aucune défense</span>.', pont:'<span class="ok">Passage au-dessus de l\'eau</span> · <span class="ko">aucune défense</span>.',
+  plage:'Point de débarquement des navires de transport · <span class="ko">aucune défense</span>.',
+  marais:'<span class="ko">Ralentit fortement</span> les unités au sol.', ruines:'Reste d\'un bâtiment détruit : ne rapporte plus rien.',
+  mer:'Navires et unités aériennes seulement.', lac:'Infranchissable, sauf pour les unités aériennes.',
+  faille:'La Faille : lieu de passage entre les mondes.',
+  qg:'<span class="ok">Répare 2 PV par tour</span> (gratuit) · le perdre fait perdre la mission.',
+  ville:'<span class="ok">Répare 2 PV par tour</span> aux unités au sol (gratuit).', caserne:'Produit l\'infanterie · <span class="ok">répare 2 PV par tour</span>.',
+  usine:'Produit les véhicules · <span class="ok">répare 2 PV par tour</span>.', base:'Produit et répare les unités aériennes · <span class="ok">rapporte le double</span>.',
+  port:'Produit et répare les navires.', entrepot:'Entrepôt d\'armes : renforce Aldaria tant qu\'il n\'est pas brûlé.' };
 function updateInfo(){
   const el=$('info'), h=st.hover; if (!h||!inMap(h.x,h.y)){ el.innerHTML=st.mode==='pick'?`<b>${st.pick.msg}</b>`:'<span class="m">Survole une case pour voir ses informations.</span>'; return; }
   const V=visibleSet('O'); const t=G.map[h.y][h.x], ti=TINFO[t]; let s='';
@@ -88,12 +103,13 @@ function updateInfo(){
   const u=unitAt(h.x,h.y);
   if (u && (u.side==='O'||V.has(h.x+','+h.y))){ const d=U(u);
     s+=`<div class="t ${u.side==='O'?'ost':'ald'}">${d.n} <span class="m">(${FAMN[d.fam]}, palier ${d.pal})</span></div>`;
-    s+=`<div>PV ${disp(u.hp)}/10 · Dépl. ${mvOf(u)} · ${d.rng[1]?'Portée '+(d.rng[0]===d.rng[1]?d.rng[0]:d.rng.join('–')):'Ne combat pas'} · Vision ${d.vis}</div>`;
+    s+=`<div>PV ${disp(u.hp)}/10 · Dépl. ${mvOf(u)} · ${d.rng[1]?(()=>{ const r=rngAt(u,u.x,u.y); return 'Portée '+(r[0]===r[1]?r[0]:r.join('–')); })():'Ne combat pas'} · Vision ${d.vis}</div>`;
     const tags=[]; if (d.cap) tags.push('capture'); if (d.trans) tags.push('transporte '+d.trans); if (d.rep) tags.push('répare '+d.rep+' PV'); if (d.copie) tags.push('copie (pannes)'); if (u.panne) tags.push('<b>en panne ce tour</b>'); if (u.cargo.length) tags.push('à bord : '+u.cargo.map(c=>U(c).n).join(', '));
     if (tags.length) s+=`<div class="m">${tags.join(' · ')}</div>`; }
   const o=G.own[h.y][h.x]; const ow=ti.prop?(o==null?' (neutre)':o==='O'?' <span class="ost">(Ostral)</span>':' <span class="ald">(Aldaria)</span>'):'';
   s+=`<div class="t" style="margin-top:4px">${ti.n}${ow}</div><div>Défense <span class="stars">${'★'.repeat(ti.def)||'—'}</span>${G.fog&&!V.has(h.x+','+h.y)?' · <span class="m">dans le brouillard</span>':''}</div>`;
-  if (ti.prop){ const side=o||'O'; let inc=1000; if (o==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
+  { const fx=TEFF[t]; if (fx) s+=`<div class="m">${fx}</div>`; }
+  if (ti.prop){ const side=o||'O'; let inc=t==='base'?2000:1000; if (o==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
     s+=`<div class="gold">Rapporte ${money(inc,side)} par tour${o==null?' à qui le capture':''}</div>`;
     if (BUILDS[t]) s+=`<div class="m">Produit : ${BUILDS[t].map(f=>FAMN[f]).join(', ')}</div>`; }
   const c=G.capt[h.x+','+h.y]; if (c) s+='<div class="m">Capture en cours : encore 1 tour.</div>';
@@ -130,6 +146,7 @@ function cancel(){
   if (st.mode==='action' && st.pending){ st.sel.x=st.pending.x; st.sel.y=st.pending.y; st.sel.mvUsed=st.pending.mv; st.pending=null; }
   st.sel=null; st.mode='idle'; st.R=null; st.path=null; hideMenu(); refresh();
 }
+function waitUnit(){ hideMenu(); st.pending=null; st.sel=null; st.mode='idle'; st.R=null; st.path=null; refresh(); }
 function finishUnit(u){
   hideMenu();
   if (u.rejoue && !u.extra && G.units.includes(u)){ u.extra=true; u.rejoue=false; u.done=false; u.mvUsed=0; u.atkN=0; logMsg(`${U(u).n} rejoue (Rouleau compresseur) !`,'O'); }
@@ -145,7 +162,11 @@ function openActionMenu(){
   if (u.cargo.length && unloadSpots(u,u.cargo[0]).length) items.push(['Débarquer',()=>{ st.mode='unload'; st.unload={t:u}; hideMenu(); refresh(); }]);
   if (G.obj.evac && G.day>=G.obj.evac && (G.map[u.y][u.x]==='faille' || (!G.faille.length && u.x===0))) items.push(['Évacuer',()=>{ G.units=G.units.filter(z=>z!==u); G.evac++; logMsg(`${U(u).n} évacue par la Faille.`,'O'); hideMenu(); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); checkWin(); },'gold']);
   const tt=G.map[u.y][u.x]; if (G.obj.evac && U(u).cap && TINFO[tt].prop && tt!=='qg' && G.own[u.y][u.x]==='O') items.push([tt==='entrepot'?"Brûler l'entrepôt d'armes":'Détruire le bâtiment',()=>{ if (G.map[u.y][u.x]==='entrepot') G.entBurned=true; G.map[u.y][u.x]='ruines'; G.own[u.y][u.x]=null; G.burned++; terrainDirty=true; logMsg('Terre brûlée : bâtiment détruit.','O'); finishUnit(u); },'red']);
-  items.push(['Attendre',()=>finishUnit(u)]); items.push(['Annuler',()=>cancel()]);
+  if (G.obj.march && G.map[u.y][u.x]==='faille') items.push([u.cargo.length?'Traverser la Faille (avec les passagers)':'Traverser la Faille',()=>crossFaille(u),'gold']);
+  items.push(['Terminer',()=>finishUnit(u)]);
+  // déplacée sans agir et encore des PM : « Attendre » garde le reste du déplacement pour plus tard
+  if (moved && !u.atkN && mvOf(u)-(u.mvUsed||0)>0) items.push(['Attendre',()=>waitUnit()]);
+  items.push(['Annuler',()=>cancel()]);
   st.mode='action'; showMenu(items);
 }
 function tileFromEvent(e){ const r=cv.getBoundingClientRect(); return {x:Math.floor((e.clientX-r.left)/(T*VIEW.scale)), y:Math.floor((e.clientY-r.top)/(T*VIEW.scale))}; }
@@ -164,6 +185,7 @@ cv.addEventListener('click', async e=>{
     return; }
   if (st.mode==='move'){
     const r=st.R[x+','+y];
+    if (st.justSel && st.sel && x===st.sel.x && y===st.sel.y){ st.justSel=false; return; } // clic qui vient de sélectionner : on passe en déplacement
     if (r && r.end){ await moveTo(x,y); return; }
     if (u && u.side==='O' && !u.done && u!==st.sel){ st.sel=u; st.R=reach(u); st.path=null; refresh(); return; }
     cancel(); return; }
@@ -272,7 +294,7 @@ async function combatAnim(res, actor){
   const hpL0 = left===att?res.hp0a:res.hp0d, hpR0 = right===att?res.hp0a:res.hp0d;
   const lostL = left===att?res.d2:res.d1, lostR = right===att?res.d2:res.d1;
   const firstRight = right===att; // l'attaquant frappe d'abord
-  const t0=performance.now(), D=1500;
+  const t0=performance.now(), D=1150;
   let done=false; skipFx=()=>{ done=true; };
   await new Promise(resv=>{ const tick=now=>{
     let k=(now-t0)/D; if (OPT.speed==='rapide') k*=1.7; if (done) k=1;
@@ -317,7 +339,12 @@ async function aiTurn(){
   if (!G.over){ aiProduce('A'); refresh(); await sleep(300); }
   st.busy=false; if (!G.over) { endTurn(); afterTurnStart(); }
 }
+var ESC_ANIM=true;
+async function playEscort(){ const Q=G.escQ; G.escQ=null; st.busy=true;
+  for (const {u,path} of Q) if (G.units.includes(u)) await animMove(u,path);
+  st.busy=false; refresh(); checkWin(); }
 function afterTurnStart(){
+  if (G && G.escQ && G.escQ.length) playEscort();
   if (typeof autoSaveTurn==='function') autoSaveTurn();
   if (G && !G.over){ const p=barkTurnStart(G.turn); if (p && p.then){ st.busy=true; p.then(()=>{ st.busy=false; refresh(); }); } }
   sfx('tour'); { const g=barkGen(G.turn); playMusic(G.obj&&(G.obj.hold||G.obj.escort)&&G.turn==='O'?'tension':(g&&TRACKS[g]?g:G.turn==='O'?'ostral':'aldaria')); }

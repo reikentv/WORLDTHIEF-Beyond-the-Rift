@@ -7,21 +7,25 @@ function screen(id){ for (const s of document.querySelectorAll('.scr')) s.classL
 
 // ---------- scènes de dialogue ----------
 function playScene(key, part='avant'){
-  const L = ((SCENES[key]||{})[part]||[]).map(condLine).filter(l=>l && (!OGENS.includes(l.w) || !C || present(l.w)));
+  const dead = l => C && C.f && C.f.gaspardMort && !(key==='M3B') && (l.w==='gaspard' || /Montclair/.test(l.t||'') && l.w!=='ilmara');
+  const L = ((SCENES[key]||{})[part]||[]).map(condLine).filter(l=>l && !dead(l) && (!OGENS.includes(l.w) || !C || present(l.w)));
   return playLines(L);
 }
 function playLines(L){
   return new Promise(res=>{
     if (!L.length){ res(); return; }
     const box=$('scene'); let i=0; box.classList.add('on');
+    // Malvek présent : on reste dans sa salle toute la scène ; hors mission sans lui : fond sombre flou
+    const withM=L.some(l=>l.w==='malvek'), outside=!G || G.over;
+    if (withM) $('sceneBg').classList.add('on'); else if (outside) $('sceneDim').classList.add('on');
     const show=()=>{ const l=L[i]; const im=pimg(l.w,l.e);
       box.querySelector('img').src=im; box.querySelector('img').style.visibility=im?'visible':'hidden';
       const sh=box.querySelector('img'); sh.classList.remove('shake'); if (['colere','surprise'].includes(l.e)){ void sh.offsetWidth; sh.classList.add('shake'); }
       const sd=speakerSide(l.w); const right = sd ? ((sd==='O')===ORIGHT) : false; box.classList.toggle('r', right); box.classList.toggle('n', !sd); box.classList.toggle('ald', sd==='A');
       box.querySelector('.who').textContent=NOMS[l.w]||l.w; box.querySelector('.who').className='who '+(sd==='A'?'ald':sd==='O'?'ost':'');
       box.querySelector('.txt').textContent = l.raw ? l.t : '« '+l.t+' »';
-      $('sceneBg').classList.toggle('on', l.w==='malvek'); if (l.w==='malvek'){ playMusic('malvek'); sfx('parasite'); } else sfx('clic'); };
-    const next=e=>{ if (e) e.stopPropagation(); i++; if (i>=L.length){ box.classList.remove('on'); $('sceneBg').classList.remove('on'); box.onclick=null; document.removeEventListener('keydown',kd); res(); } else show(); };
+      if (l.w==='malvek'){ playMusic('malvek'); sfx('parasite'); } else sfx('clic'); };
+    const next=e=>{ if (e) e.stopPropagation(); i++; if (i>=L.length){ box.classList.remove('on'); $('sceneBg').classList.remove('on'); $('sceneDim').classList.remove('on'); box.onclick=null; document.removeEventListener('keydown',kd); res(); } else show(); };
     const kd=e=>{ if (e.key===' '||e.key==='Enter') next(); };
     box.onclick=next; document.addEventListener('keydown',kd); show();
   });
@@ -71,22 +75,31 @@ function news(lines){ return lines.length ? playLines(lines.map(narr)) : Promise
 const AFTER = {
  M1: async()=>{ await choose('Le village de Brune','Le village est à nous. Que fait-on de ses habitants ?',[
    ['Épargner le village',()=>{ brut(-3); resp('brune',1); C.f.village='epargne'; gainRev('R01'); }],
-   ['Le piller',()=>{ brut(3); resp('brune',-1); C.f.bonusFonds=1000; }]],'veyne'); },
+   ['Le piller (+1 000 Noyaux à la prochaine mission)',()=>{ brut(3); resp('brune',-1); C.f.bonusFonds=1000; }]],'veyne'); },
  M2B: async()=>{ await choose('La farine réquisitionnée','Les moulins sont pleins. Les villageois n\'ont plus rien.',[
    ['Rendre une part aux villageois',()=>{ brut(-3); resp('brune',1); }],
-   ['Tout garder (+1 500 Noyaux)',()=>{ brut(3); C.f.bonusFonds=1500; }]],'varenko'); },
+   ['Tout garder (+1 500 Noyaux à la prochaine mission)',()=>{ brut(3); C.f.bonusFonds=1500; }]],'varenko'); },
  M3A: async()=>{ await choose('Mercenaires de Corwin prisonniers','Une compagnie de Corwin s\'est rendue.',[
    ['Les relâcher',()=>{ brut(-3); C.f.mercsRelaches=true; }],
    ['Les enrôler (2 infanteries en M4)',()=>{ brut(3); C.f.enroles=true; }]],'pip'); },
- M3B: async()=>{ await choose('Gaspard à terre','Le chevalier est tombé de cheval. Il ne peut plus fuir seul.',[
-   ['L\'achever',()=>{ brut(3); loy('kessler',dn(1)); C.resp.gaspard=0; }],
-   ['Le laisser fuir',()=>{ brut(-3); loy('kessler',up(1)); resp('gaspard',2); }]],'kessler'); },
+ M3B: async()=>{ await choose('Gaspard à terre','Sire Gaspard de Montclair, le chevalier d\'Aldaria, est tombé de cheval. Blessé, il ne peut plus fuir seul.',[
+   ['Achever Gaspard',()=>{ brut(3); loy('kessler',dn(1)); C.resp.gaspard=0; C.f.gaspardMort=true; }],
+   ['Laisser fuir Gaspard',()=>{ brut(-3); loy('kessler',up(1)); resp('gaspard',2); }]],'kessler');
+   if (C.f.gaspardMort){ saveC();
+     await playLines([say('gaspard','Alors finissez-en. Un Montclair ne supplie pas.','colere'),
+       say('kessler','Tu t\'es bien battu, chevalier. Ça ne change rien aux ordres.','tristesse'),
+       say('gaspard','Dites à ma mère… Non. Ne lui dites rien.','tristesse'),
+       say('kessler','Ferme les yeux, Montclair.','doute'),
+       narr('Sire Gaspard de Montclair est mort aux Collines de Marbre.')]);
+     await playLines([say('ilmara','Gaspard était le dernier fils de Montclair. Il était à terre, et ils l\'ont achevé.'),
+       say('ilmara','Que chaque soldat d\'Aldaria l\'apprenne : Ostral ne connaît pas la pitié. Nous ne l\'aurons pas non plus.'),
+       say('ilmara','Ils paieront pour lui. Tous.')]); } },
  M4A: async()=>{ await choose("L'Abbaye des Étoiles",'Les moines refusent de quitter l\'abbaye.',[
    ['Épargner l\'abbaye',()=>{ brut(-3); loy('serena',up(1)); resp('odran',2); gainRev('R05'); }],
    ['Raser l\'abbaye',()=>{ brut(3); loy('kessler',up(1)); resp('odran',-3); C.f.abbayeRasee=true; }]],'serena'); },
  M4B: async()=>{ await choose('Le convoi','Le convoi contenait les vivres d\'un village affamé.',[
    ['Les livrer au village',()=>{ brut(-3); loy('serena',up(1)); }],
-   ['Les garder (+2 000 Noyaux)',()=>{ brut(3); loy('varenko',up(1)); C.f.bonusFonds=2000; }]],'varenko'); },
+   ['Les garder (+2 000 Noyaux à la prochaine mission)',()=>{ brut(3); loy('varenko',up(1)); C.f.bonusFonds=2000; }]],'varenko'); },
  M5A: async()=>{ await choose('Le Pont de Hautbrune','Le pont est à nous. Aldaria va vouloir le reprendre.',[
    ['Garder le pont',()=>{ C.f.pont='garde'; }],
    ['Le faire sauter',()=>{ C.f.pont='saute'; }]],'kessler'); },
@@ -139,7 +152,7 @@ const AFTER = {
    if (cap){ L.push(say(cap,'Attendez-moi ! Attendez !','peur')); L.push(narr(`${NOMS[cap]} est capturé${cap==='serena'||cap==='varenko'?'e':''}.`)); if (C.captive && C.captive!==cap && C.st[C.captive]==='captif'){ const o=C.captive; C.st[o]='abandonne'; L.push(narr(o==='pip'?'Une lettre arrive d\'Aldaria : Pip est mort en captivité.':`Personne n'est venu chercher ${NOMS[o]}. On ne le reverra plus.`)); } C.st[cap]='captif'; C.captive=cap; C.captiveSince=0; loy(cap,-10); }
    await playLines(L); },
  M19A: async()=>{ await choose('Réfugiés dans les ruines','Des réfugiés d\'Aldaria se cachent dans les ruines de Ferrand.',[
-   ['Les nourrir (−1 500 Noyaux)',()=>{ brut(-3); C.f.bonusFonds=-1500; resp('brune',1); }],
+   ['Les nourrir (−1 500 Noyaux à la prochaine mission)',()=>{ brut(-3); C.f.bonusFonds=-1500; resp('brune',1); }],
    ['Les chasser',()=>{ brut(3); }]],'kessler'); },
  M20: async()=>{ const g=C.captive; if (!g) return; C.captive=null; const l=C.loy[g];
    if (l>=40){ C.st[g]='ok'; if (C.captiveSince<=2) loy(g,10); C.f.infoDefenses=true; await playLines([say(g,'Je suis revenu. Et j\'ai vu leurs défenses.','joie')]); }
@@ -155,7 +168,8 @@ const AFTER = {
      ['Lui demander de vous suivre',()=>{ loy('varenko',up(2)); C.f.varenkoSuit=true; }],
      ['Ne rien lui demander',()=>{ C.f.varenkoFace=true; }]],'varenko'); } },
  M22B: async()=>{ const L=[];
-   if (C.resp.gaspard>=5) L.push(say('kessler','Rentre chez ta mère, Montclair. Personne ne meurt aujourd\'hui.','joie'));
+   if (C.f.gaspardMort && !C.done.includes('M22B')) {} // déjà mort aux Collines de Marbre
+   else if (C.resp.gaspard>=5) L.push(say('kessler','Rentre chez ta mère, Montclair. Personne ne meurt aujourd\'hui.','joie'));
    else { C.f.gaspardMort=true; L.push(say('gaspard','Peignez-moi… debout.','tristesse')); }
    if (present('kessler') && C.loy.kessler<20){ C.st.kessler='mort'; L.push(say('kessler','Bien joué, gamin…','joie')); }
    await playLines(L); },
@@ -260,7 +274,7 @@ function campaignGameEnd(){
   setTimeout(async()=>{
     stat(won?'missions':'defaites');
     if (won){ const why=G.why==='escorte'?'Les réfugiés sont à l\'abri !':G.why==='machine'?'La machine est détruite !':G.why==='convoi'?'Le convoi est arrêté !':G.why==='hold'?'Mission tenue !':G.why==='prison'?'La prison est prise !':'Victoire !';
-      await playLines([narr(`${why} — ${MIS[id][0]}`), ...vdLine(G.gen.O,true)]); await showResult(true, MIS[id][0]); CAMP=false; missionWon(id); }
+      await playLines([...vdLine(G.gen.O,true)]); await showResult(true, (why==='Victoire !'?'':why+' — ')+MIS[id][0]); CAMP=false; missionWon(id); }
     else { await playLines(vdLine(G.gen.O,false)); await showResult(false, G.why==='abandon'?'Mission abandonnée — '+MIS[id][0]:MIS[id][0]);
       if (C.loy.corwin!=null && oGenFor(id)==='corwinO') loy('corwin',-10); saveC();
       if (await libDefeat(id)){ CAMP=false; C.cur=null; C.mid=null; saveC(); await choose('Défaite', MIS[id][0]+' — la libération a échoué.',[["Retour à l'état-major",()=>{ openHQ(); }]]); return; }

@@ -26,10 +26,11 @@ async function warnAnim(n){
   box.querySelector('.pn').textContent=n+(n>1?' unités n\'ont pas agi':' unité n\'a pas agi');
   box.querySelector('.pq').textContent='« '+w[1]+' »';
   box.querySelector('.pd').textContent='Appuie à nouveau sur Fin du tour (ou Espace) pour terminer quand même.';
-  st.busy=true; await waitSkippable(2000,true); box.className='fx'; st.busy=false; refresh();
+  st.busy=true; await waitSkippable(5000,true); box.className='fx'; st.busy=false; st.warnT=Date.now(); LASTBUSY=Date.now(); refresh();
 }
 async function requestEndTurn(){
   if (!G || G.over || st.busy || G.turn!=='O' || anyModal()) return;
+  if (typeof itBlocksEnd==='function' && itBlocksEnd()){ sfx('clic'); const b=$('itut'); b.classList.remove('shakeT'); void b.offsetWidth; b.classList.add('shakeT'); return; }
   const ti=turnIndex();
   if (st.warned!==ti){ const idle=idleUnits(); if (idle.length){ st.warned=ti; st.blink=idle.map(u=>u.id); await warnAnim(idle.length); return; } }
   st.blink=null; st.warned=null; _bend();

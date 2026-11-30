@@ -28,9 +28,10 @@ button:hover:not(:disabled){background:#4c3f68}button:disabled{opacity:.35;curso
 #mid .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
 #info{flex:1;overflow:hidden;font-size:13px;min-width:0}#info .t{font-weight:700}.gold{color:var(--gold)}
 .prodhd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.prodhd h2{margin:0 0 10px}#prodt{color:var(--gold);font-weight:800;font-size:24px}
-#log{font-size:11px;color:var(--m);flex:1;overflow:hidden}
-#mid .mb{flex:1;display:flex;gap:10px;min-height:0}#mid .side{width:38%;display:flex;flex-direction:column;gap:4px;min-height:0}#mid .side #bend{margin-top:auto}
-#bend{background:#6a4ad0;border-color:#9a7af0;font-weight:700;padding:7px 14px}
+#log{font-size:11px;color:var(--m);flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4c74 transparent}
+#bar>*{min-height:0;overflow:hidden}#mid .side #objl{flex:none;max-height:34px;overflow-y:auto}
+#mid .mb{flex:1;display:flex;gap:10px;min-height:0}#mid .side{width:38%;display:flex;flex-direction:column;gap:4px;min-height:0}
+#mid{position:relative}#bend{position:absolute;left:50%;top:9px;transform:translateX(-50%);background:#6a4ad0;border-color:#9a7af0;font-weight:700;padding:2px 10px;font-size:11px;white-space:nowrap}
 .tools button{padding:3px 7px;font-size:12px}
 #menu{position:absolute;display:none;flex-direction:column;gap:3px;z-index:5;background:#1a1424ee;padding:5px;border-radius:8px;border:2px solid #5a4c74}
 #menu button{text-align:left;min-width:110px}#menu .red{background:#7a2a2a}#menu .gold{background:#7a6020}
@@ -63,6 +64,8 @@ select{font:inherit;width:100%;background:#2a2236;color:var(--txt);border:1px so
 #powerfx.warn .pn{font-size:38px}#powerfx.warn .band{background:linear-gradient(90deg,#3a2a10,#a07a20 50%,#3a2a10)}
 #powerfx .pd{font-size:18px;margin-top:10px;max-width:760px;background:#000c;padding:8px 12px;border-radius:6px;border-left:4px solid #fff8;line-height:1.35}
 .skip{position:absolute;right:20px;bottom:20px;pointer-events:auto}
+#powerfx .skip{right:auto;bottom:auto;left:50%;top:calc(30% + 250px);transform:translateX(-50%)}#powerfx.grand .skip{top:calc(27% + 300px)}
+#combatfx.on{flex-direction:column;gap:14px}#combatfx .skip{position:static}
 @keyframes band{from{transform:skewY(-6deg) scaleY(0)}}@keyframes slide{from{transform:translateX(-60%);opacity:0}}@keyframes slide2{from{transform:translateX(30%);opacity:0}}
 #combatfx{background:#000b}#combatfx.on{display:flex;align-items:center;justify-content:center}
 #ccv{width:720px;height:338px;image-rendering:pixelated;border:3px solid #000;border-radius:8px;box-shadow:0 0 40px #000}
@@ -102,6 +105,7 @@ select{font:inherit;width:100%;background:#2a2236;color:var(--txt);border:1px so
 #scene.ald{border-color:#b04848}
 #mtitle,#mhq,#mroute,#mdiff,#mending,#mbrief,#mslots,#mreplay{background:radial-gradient(circle at 50% 40%,#241a38,#0c0912)}
 #mbrief .box{background:none;border:0;text-align:center;margin-top:-180px}#mbrief h1{font-size:40px;margin:6px 0;color:#e8dcff}#mbrief canvas{width:340px;image-rendering:pixelated;border:2px solid #000;border-radius:6px;margin-top:10px;opacity:.85}
+#sceneDim{position:fixed;inset:0;z-index:39;display:none;background:radial-gradient(ellipse at center,#2a2040e6,#0a0810f8);backdrop-filter:blur(8px)}#sceneDim.on{display:block;animation:fadeIn .3s}@keyframes fadeIn{from{opacity:0}}
 #sceneBg{position:fixed;inset:0;z-index:39;display:none;background:#000 center/cover no-repeat}#sceneBg.on{display:block;animation:flick .5s}
 @keyframes flick{0%{opacity:0}20%{opacity:.7}30%{opacity:.2}100%{opacity:1}}
 #arTabs{display:flex;gap:6px;flex-wrap:wrap}#arTabs button.on{background:#6a4ad0}
@@ -139,7 +143,7 @@ body.touch #bcancel.on{display:block}body.touch button{min-height:44px;min-width
 #mpop{position:fixed;right:-360px;top:45%;z-index:58;background:#1a1424ee;border:2px solid #8a6ae0;border-right:0;border-radius:10px 0 0 10px;padding:10px 18px;transition:right .5s;display:flex;flex-direction:column;min-width:260px}#mpop.on{right:0}#mpop span{font-size:11px;color:var(--m);letter-spacing:2px}#mpop b{font-size:17px;color:var(--gold)}
 #bgdemo{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;display:none;image-rendering:pixelated;filter:brightness(.42) saturate(.8)}#bgdemo.on{display:block}
 body.demo #mtitle,body.demo #mdiff,body.demo #mending,body.demo #mslots,body.demo #mreplay,body.demo #march,body.demo #msetup,body.demo #mopt{background:radial-gradient(circle at 50% 45%,#120c1c99,#060409e6)}
-#itut{position:fixed;left:14px;top:14px;z-index:13;display:none;gap:12px;align-items:flex-start;background:#140f1ef4;border:3px solid var(--gold);border-radius:14px;padding:10px 14px 10px 10px;max-width:520px;box-shadow:0 0 18px #f0c85066}#itut.on{display:flex}
+#itut{position:fixed;left:50%;transform:translateX(-50%);bottom:196px;width:min(620px,92vw);z-index:13;display:none;gap:12px;align-items:flex-start;background:#140f1ef4;border:3px solid var(--gold);border-radius:14px;padding:10px 14px 10px 10px;box-shadow:0 0 22px #f0c85088,0 8px 30px #000c}#itut.on{display:flex;animation:itpop .25s}@keyframes itpop{from{transform:translateX(-50%) scale(.85);opacity:0}}@keyframes itshk{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 8px))}75%{transform:translateX(calc(-50% + 8px))}}#itut.force .x{display:none}#itut.shakeT{animation:itshk .3s 2}
 #itut img{width:84px;height:84px;object-fit:cover;object-position:top;border-radius:8px;flex:none}#itut .who{font-weight:800;color:var(--gold)}#itut .txt{font-size:16px;line-height:1.4;margin:3px 0}#itut .x{align-self:flex-start;font-size:12px;padding:3px 8px}
 .blinkT{animation:blinkT 1s infinite;outline:3px solid var(--gold);outline-offset:2px}@keyframes blinkT{50%{outline-color:transparent;filter:brightness(1.5)}}
 table.mt{width:100%;border-collapse:collapse;font-size:14px}table.mt th{text-align:left;color:var(--m);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}table.mt td{padding:5px 6px;border-bottom:1px solid #ffffff10}table.mt .ok{color:#7ad890}table.mt .ko{color:#f08a7a}
@@ -169,8 +173,8 @@ table.mt{width:100%;border-collapse:collapse;font-size:14px}table.mt th{text-ali
   <div class="gp" id="pO"><img id="imgO"><div class="c"><div class="nm ost"></div><div class="funds"></div><div class="pal"></div>
    <div class="meter" id="meterO"><i></i><b></b></div>
    <div class="pw"><button id="bp">Petit</button><button id="bg">Grand</button></div></div></div>
-  <div id="mid"><div class="top"><b id="day"></b><span id="who"></span><span class="tools"><button id="bopt">Options</button> <button id="bhelp">?</button> <button id="bquit">Quitter</button></span></div>
-   <div class="mb"><div id="info"></div><div class="side"><div id="objl" class="small" style="color:var(--gold)"></div><div id="log"></div><button id="bend">Fin du tour (Espace)</button></div></div></div>
+  <div id="mid"><div class="top"><b id="day"></b><span id="who"></span><button id="bend">Fin du tour (Espace)</button><span class="tools"><button id="bopt">Options</button> <button id="bhelp">?</button> <button id="bquit">Quitter</button></span></div>
+   <div class="mb"><div id="info"></div><div class="side"><div id="objl" class="small" style="color:var(--gold)"></div><div id="log"></div></div></div></div>
   <div class="gp" id="pA"><img id="imgA"><div class="c"><div class="nm ald"></div><div class="funds"></div><div class="pal"></div>
    <div class="hidden">jauge ??? </div></div></div>
  </div>
@@ -221,7 +225,7 @@ table.mt{width:100%;border-collapse:collapse;font-size:14px}table.mt th{text-ali
 <div class="modal" id="mslots"><div class="box" style="width:720px"><div class="hqtop"><h2 id="slT"></h2><button id="slBack">Retour</button></div><div id="slList"></div><p class="small">Sauvegarde automatique entre les missions et au début de chaque tour.</p></div></div>
 <div class="modal" id="mreplay"><div class="box" style="width:520px"><div class="hqtop"><h2>Rejouer une mission</h2><button id="rpClose">Fermer</button></div><p class="small">Rejouer ne change rien à ta campagne.</p><div id="rpList" style="max-height:60vh;overflow:auto"></div></div></div>
 <div id="bark"><img><div><div class="who"></div><div class="txt"></div></div></div>
-<div id="sceneBg"></div>
+<div id="sceneDim"></div><div id="sceneBg"></div>
 <div id="mres"><div class="veil"></div><div class="band"></div><div class="ttl"></div><div class="emb"><img></div><div class="sub"></div><div class="hint">clic ou Espace pour continuer</div></div>
 <div class="modal" id="mquit" style="z-index:43"><div class="box" style="width:460px;text-align:center"><h2>Quitter la mission ?</h2><p id="mqX"></p><div style="display:flex;gap:10px;justify-content:center"><button id="mqNo">Continuer la mission</button><button id="mqYes" style="background:#8a2a2a;border-color:#c04040">Quitter (défaite)</button></div></div></div>
 <div id="scene"><img><div class="who"></div><div class="txt"></div><div class="hint">clic ou Espace ▸</div></div>

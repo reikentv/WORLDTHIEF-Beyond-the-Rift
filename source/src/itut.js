@@ -14,11 +14,22 @@ const ITUT = {
   retraite8:[
     {w:'varenko',e:'neutre',t:"L'entrepôt d'armes d'abord : amène une infanterie dessus et choisis « Brûler l'entrepôt d'armes ».",tiles:()=>{ const o=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='entrepot') o.push([x,y]); return o; },done:()=>!!G.entBurned||G.day>=(G.obj.evac||99)},
     {w:'varenko',e:'determination',t:"À partir du jour 7, fais passer au moins cinq unités par la Faille (« Évacuer »). Chaque autre bâtiment brûlé sera récompensé.",tiles:()=>G.faille,done:()=>(G.evac||0)>=(G.obj.minEvac||5)}],
+  air:[
+    {w:'@gen',e:'neutre',t:"Une Base aérienne est à nous. Elle produit les unités aériennes et rapporte 2 000 par tour.",tiles:()=>{ const o=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='base'&&G.own[y][x]==='O') o.push([x,y]); return o; },done:()=>IT.tick>12},
+    {w:'@gen',e:'determination',t:"Les unités aériennes survolent tout : montagnes, rivières, mer. Seuls l'anti-aérien et les autres avions peuvent les toucher.",done:()=>IT.tick>14},
+    {w:'@gen',e:'neutre',t:"Elles ne capturent rien et ne se réparent que sur une Base aérienne. Clique sur la base pour en produire une quand tu auras les fonds.",tiles:()=>{ const o=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='base'&&G.own[y][x]==='O') o.push([x,y]); return o; },done:()=>IT.tick>16||G.units.some(u=>u.side==='O'&&U(u).mt==='air')}],
+  transport:[
+    {w:'varenko',e:'neutre',t:"Les transporteurs vont plus vite que l'infanterie. Amène une infanterie sur la case d'un transporteur : elle embarque.",tiles:()=>G.units.filter(u=>u.side==='O'&&U(u).trans&&!U(u).naval).map(u=>[u.x,u.y]),units:1,done:()=>G.units.some(u=>u.side==='O'&&!U(u).naval&&u.cargo.length)},
+    {w:'varenko',e:'determination',t:"Un transporteur prend deux fantassins. Déplace-le : ses passagers voyagent avec lui. « Débarquer » les repose à côté.",tiles:()=>G.units.filter(u=>u.side==='O'&&u.cargo.length).map(u=>[u.x,u.y]),units:1,done:()=>G.units.some(u=>u.side==='O'&&u.cargo.length&&(u.mvUsed||0)>0)||IT.unloaded},
+    {w:'varenko',e:'neutre',t:"Sur la Faille, choisis « Traverser ». Un transporteur fait passer ses passagers avec lui. Tout le monde doit traverser.",tiles:()=>G.faille||[],done:()=>(G.passed||0)>0}],
   liberation:[
     {w:'varenko',e:'neutre',t:"La prison est la ville qui clignote. Amène une infanterie dessus et choisis « Capturer ».",tiles:()=>G.obj.prison?[G.obj.prison]:[],done:()=>!!G.obj.prison && !!G.capt[G.obj.prison[0]+','+G.obj.prison[1]]},
     {w:'varenko',e:'determination',t:"Encore un tour sur la prison, et elle est à nous. Protège ton unité.",tiles:()=>G.obj.prison?[G.obj.prison]:[],done:()=>G.over}],
 };
 const IT={k:null,i:0,tick:0,unloaded:false};
+// tutoriels imposés : pas de bouton « Passer », et la fin du tour attend l'étape qui la demande
+const FORCED=['intro'];
+const itBlocksEnd = () => !!(IT.k && FORCED.includes(IT.k) && ITUT[IT.k][IT.i] && ITUT[IT.k][IT.i].el!=='bend');
 function itStart(k){
   if (OPT.tuto===false || TSEEN['i_'+k] || !ITUT[k] || IT.k) return;
   IT.k=k; IT.i=0; IT.tick=0; IT.unloaded=false; itShow();
@@ -26,7 +37,7 @@ function itStart(k){
 function itShow(){ const s=ITUT[IT.k][IT.i]; const b=$('itut');
   const w = s.w==='@gen' ? ({corwinO:'corwin',pipE:'pip'}[G.gen.O]||G.gen.O) : s.w;
   b.querySelector('img').src=pimg(w,s.e); b.querySelector('.who').textContent=NOMS[w]||GEN[G.gen.O].n; b.querySelector('.txt').textContent=s.t;
-  b.querySelector('.st').textContent=`Étape ${IT.i+1} / ${ITUT[IT.k].length}`; b.classList.add('on');
+  b.querySelector('.st').textContent=`Étape ${IT.i+1} / ${ITUT[IT.k].length}`+(FORCED.includes(IT.k)?' · fais ce qui est demandé pour continuer':''); b.classList.add('on'); b.classList.toggle('force', FORCED.includes(IT.k));
   document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); if (s.el && $(s.el)) $(s.el).classList.add('blinkT'); }
 function itEnd(){ TSEEN['i_'+IT.k]=1; try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){}
   IT.k=null; $('itut').classList.remove('on'); document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); }
@@ -35,13 +46,15 @@ setInterval(()=>{ if (!IT.k) return; if (!G || (G.over && IT.k!=='liberation')){
   if (ok){ IT.i++; IT.tick=0; sfx('select'); if (IT.i>=ITUT[IT.k].length) itEnd(); else itShow(); } }, 400);
 // cases qui clignotent
 const _cm2=computeMarks; computeMarks=function(){ _cm2(); if (!IT.k || !G) return; const s=ITUT[IT.k][IT.i]; if (!s || !s.tiles) return;
-  if ((st.frame>>4)%2) return; let t=[]; try{ t=s.tiles(); }catch(e){} for (const [x,y] of t) st.marks.push([x+','+y,'rgba(255,220,90,.55)']); };
+  if ((st.frame>>4)%2) return; let t=[]; try{ t=s.tiles(); }catch(e){} for (const [x,y] of t){ if (!s.units && unitAt(x,y)) continue; st.marks.push([x+','+y,'rgba(255,220,90,.55)']); } };
 // déclencheurs
 const _sayFull=sayFull; sayFull=function(txt){ _sayFull(txt); if (G && G.turn==='O' && !G.power.O) itStart('jauge'); };
 const _mt=missionTutos; missionTutos=async function(id){ await _mt(id);
-  if (G.units.some(u=>u.side==='O'&&U(u).naval&&U(u).trans)) itStart('naval');
+  if (G.obj.march) itStart('transport');
+  else if (G.units.some(u=>u.side==='O'&&U(u).naval&&U(u).trans)) itStart('naval');
   else if (G.obj.evac) itStart(G.obj.minEvac?'retraite8':'retraite');
   else if (G.obj.prison) itStart('liberation');
+  else if (G.map.some((r,y)=>r.some((t,x)=>t==='base'&&G.own[y][x]==='O'))) itStart('air');
   if (id==='M0') openTable(true); };
 // le débarquement n'a pas d'autre trace : on l'écoute dans le journal
 const _logMsg=logMsg; logMsg=function(s,side){ if (/débarque/.test(s) && side==='O') IT.unloaded=true; return _logMsg(s,side); };

@@ -8,7 +8,7 @@ const ARC_NOM = {0:"Prologue — Le monde qui s'éteint",1:"Arc 1 — L'Envahiss
 const MIS = {
  P1:['Les Greniers vides',0,'kessler','emeutiers','P1','cendre',0], P2:["L'Expédition Moll",0,'pip','emeutiers','P2','cendre',0,{escort:'expe'}],
  P3:["L'Ouverture",0,'veyne','emeutiers','P3','cendre',0,{hold:6,waves:[2,4]}], P4:['Au bord de la Faille',0,'varenko','personne','P4','cendre',0,{march:1}],
- M0:['La Traversée',1,'kessler',null,'M0','printemps',0], M1:['Tête de pont',1,'kessler','brune','M1','printemps',0],
+ M0:['La Traversée',1,'kessler',null,'M0','printemps',0], M1:['Tête de pont',1,'serena','brune','M1','printemps',0],
  M2A:['Le Gué des Saules',1,'veyne','odran','M2A','printemps',0], M2B:['Les Moulins de Ferrand',1,'varenko','brune','M2B','printemps',0],
  M3A:['Port de Valmoor',1,'pip','corwin','M3A','ete',0], M3B:['Les Collines de Marbre',1,'kessler','gaspard','M3B','ete',0],
  M4A:["L'Abbaye des Étoiles",1,'serena','odran','M4A','ete',0], M4B:['La Route du Sel',1,'varenko','corwin','M4B','ete',0,{convoy:1}],
@@ -29,7 +29,7 @@ const MIS = {
  M18:['La Chute de Hautbrune',2,'veyne','brune','M18','printemps',1,{hold:12,evac:7,waves:[3,6,9]}],
  M19A:['Les Ruines de Ferrand',3,'kessler','gaspard','M19A','ete',1], M19B:['Le Ciel de Cendres',3,'varenko','corwin','M19B','ete',1],
  M20:['Libération',3,'varenko','brune','M20','ete',1,{prison:1}], M20bis:['La Route des Réfugiés',3,'serena','brune','M20bis','ete',1,{escort:1}],
- M21A:['Les Forges de Grell (revisitées)',3,'serena','tobias','M21A','automne',1], M21B:['Le Barrage de Sève',3,'veyne','odran','M21B','automne',1],
+ M21A:['Les Forges de Grell',3,'serena','tobias','M21A','automne',1], M21B:['Le Barrage de Sève',3,'veyne','odran','M21B','automne',1],
  M22A:['La Dernière Ligne',3,'pip','corwin','M22A','automne',1], M22B:['Le Pont des Deux Mondes',3,'kessler','gaspard','M22B','automne',1],
  M22C:['Le Cœur de la Faille',3,'serena',null,'M22C','automne',1],
  M23:['Le Siège de la Faille',3,'varenko','brune','M23','hiver',1,{hold:12,p1:1}],
