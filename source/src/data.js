@@ -4,7 +4,7 @@ const T = 16;
 // monnaies : Ostral compte en Noyaux, Aldaria en Écus
 const CUR = {O:'Noyaux', A:'Écus'};
 const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
-const VERSION='1.9';
+const VERSION='1.9.1';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
@@ -24,6 +24,7 @@ const MOVE = {
   lourd:   {...B1, plaine:1, foret:1, montagne:1, riviere:1, marais:2},
   cheval:  {...B1, plaine:1, foret:2, marais:3},
   roues:   {...B1, plaine:2, foret:3, marais:3},
+  toutterrain:{...B1, plaine:1, foret:2, marais:2, riviere:2},
   chenilles:{...B1, plaine:1, foret:2, marais:2},
   marcheur:{...B1, plaine:1, foret:2, marais:2},
   glisseur:{...B1, plaine:1, foret:2, riviere:1, marais:1},
@@ -57,7 +58,7 @@ const UDEF = {
   ['infl',2,'Escouade roquettes',3000,2,'lourd',1,1,2,{cap:1}],
   ['infl',3,'Grenadiers',2500,2,'lourd',1,1,2,{cap:1}],
   ['ecl',1,'Moto antigrav',4500,8,'glisseur',1,1,5,{}],
-  ['ecl',2,'Moto tout-terrain',4000,7,'roues',1,1,4,{}],
+  ['ecl',2,'Moto tout-terrain',4000,7,'toutterrain',1,1,4,{}],
   ['ecl',3,'Side-car mitrailleur',3500,6,'roues',1,1,3,{}],
   ['choc',1,'Mech Titan',10000,5,'marcheur',1,1,2,{}],
   ['choc',2,'Char Hégémon',8000,6,'chenilles',1,1,2,{}],
@@ -86,7 +87,7 @@ const UDEF = {
   ['infl',3,'Tubes à roquettes',3000,2,'lourd',1,1,2,{cap:1,copie:1}],
   ['ecl',1,'Cavaliers légers',2500,7,'cheval',1,1,4,{cav:1}],
   ['ecl',2,'Dragons',3000,7,'cheval',1,1,4,{cav:1}],
-  ['ecl',3,'Motocycle de Grell',3500,8,'roues',1,1,4,{copie:1,cav:1}],
+  ['ecl',3,'Motocycle de Grell',3500,8,'toutterrain',1,1,4,{copie:1,cav:1}],
   ['choc',1,'Chevaliers',5000,5,'cheval',1,1,2,{cav:1}],
   ['choc',2,'Chevaliers cuirassés',6500,5,'cheval',1,1,2,{cav:1}],
   ['choc',3,'Char à vapeur',7500,6,'chenilles',1,1,2,{copie:1,cav:1}],

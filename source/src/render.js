@@ -204,6 +204,7 @@ function drawUnit(bx,u,px,py,f){
   if (u.hp<100) drawDigit(bx,disp(u.hp),px+12,py+10);
   if (u.cargo.length){ bx.fillStyle='#f0c850'; bx.fillRect(px+1,py+1,3,3); }
   if (u.panne){ bx.fillStyle='#ff8a28'; bx.fillRect(px+1,py+10,4,4); }
+  if (enneigee(u)){ bx.fillStyle=K; bx.fillRect(px+1,py+1,5,5); bx.fillStyle='#dff4ff'; bx.fillRect(px+3,py+1,1,5); bx.fillRect(px+1,py+3,5,1); bx.fillRect(px+2,py+2,1,1); bx.fillRect(px+4,py+2,1,1); bx.fillRect(px+2,py+4,1,1); bx.fillRect(px+4,py+4,1,1); }
   if (u.stolen){ bx.fillStyle='#f0c850'; bx.fillRect(px+12,py+1,3,1); }
   const c=G.capt[u.x+','+u.y]; if (c&&c.id===u.id){ bx.fillStyle=K; bx.fillRect(px,py+9,5,6); bx.fillStyle='#f0c850'; bx.fillRect(px+1,py+10,3,2); bx.fillRect(px+1,py+10,1,4); }
 }

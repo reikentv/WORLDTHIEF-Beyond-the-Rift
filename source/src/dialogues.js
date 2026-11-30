@@ -159,3 +159,15 @@ choose = function(title, text, opts, who){
     return label;
   });
 };
+
+// ---------- hiver : « Pris par la neige » (la première fois qu'une de nos unités se réveille enneigée) ----------
+const NEIGE0 = TUTO.neige;
+afterTurnStart = (old => function(){ old();
+  if (!G || G.over || G.turn!=='O' || OPT.tuto===false || TSEEN.neige) return;
+  if (!G.units.some(u=>u.side==='O' && enneigee(u))) return;
+  // sans Kessler, c'est le général de la mission qui explique (sans la pique)
+  TUTO.neige = NEIGE0;
+  if (typeof C!=='undefined' && C && CAMP && !present('kessler')){ const g=G.gen.O in GEN && OGENS.includes(G.gen.O) ? G.gen.O : 'varenko'; TUTO.neige=NEIGE0.slice(1).map(([w,e,t])=>[g,e,t]); }
+  let n=0; const go=()=>{ if (!G || G.over || G.turn!=='O') return; if ((st.busy || $('scene').classList.contains('on') || (typeof IT!=='undefined' && IT.k)) && n++<60){ setTimeout(go,300); return; } tuto('neige'); };
+  setTimeout(go,900);
+})(afterTurnStart);

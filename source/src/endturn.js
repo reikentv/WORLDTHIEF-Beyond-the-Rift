@@ -11,7 +11,7 @@ const WARN = {
 };
 // une unité « en attente » : pas encore jouée, pas en panne, pas déplacée, et capable de faire quelque chose
 function idleUnits(){
-  return G.units.filter(u=>u.side==='O' && !u.done && !u.panne && !(u.mvUsed>0) && !u.convoy && !u.escort && !u.machine && (()=>{
+  return G.units.filter(u=>u.side==='O' && !u.done && !u.panne && !(u.mvUsed>0) && !u.convoy && !u.escort && !u.machine && !enneigee(u) && (()=>{
     const R=reach(u); if (Object.values(R).some(r=>r.end && (r.x!==u.x||r.y!==u.y))) return true;
     return targetsFrom(u,u.x,u.y).length>0 || canCapture(u,u.x,u.y); })());
 }

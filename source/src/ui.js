@@ -39,7 +39,7 @@ function computeMarks(){
     const hit={};
     // unités à distance (anti-aérien compris) : portée depuis leur position actuelle seulement
     if (U(u).rng[1]>1){ const [a,b]=rngAt(u,u.x,u.y); for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ const d=dist(x,y,u.x,u.y); if (d>=a&&d<=b) hit[x+','+y]=1; } }
-    else if (U(u).rng[1]>0) for (const k in st.R){ const r=st.R[k]; if (!r.end) continue; for (let y=r.y-U(u).rng[1]; y<=r.y+U(u).rng[1]; y++) for (let x=r.x-U(u).rng[1]; x<=r.x+U(u).rng[1]; x++) if (inMap(x,y)&&!st.R[x+','+y]&&dist(x,y,r.x,r.y)<=U(u).rng[1]) hit[x+','+y]=1; }
+    else if (U(u).rng[1]>0) for (const k in st.R){ const r=st.R[k]; if (!r.end) continue; const [ra,rb]=rngAt(u,r.x,r.y); for (let y=r.y-rb; y<=r.y+rb; y++) for (let x=r.x-rb; x<=r.x+rb; x++){ const d=dist(x,y,r.x,r.y); if (inMap(x,y)&&!st.R[x+','+y]&&d>=ra&&d<=rb) hit[x+','+y]=1; } }
     for (const k in hit) m.push([k,'rgba(255,60,60,.28)']);
   }
   if (u && st.mode==='target'){ for (const e of targetsFrom(u,u.x,u.y)) m.push([e.x+','+e.y,'rgba(255,60,60,.5)']); }
@@ -85,6 +85,15 @@ function objText(){ const o=G.obj; const s=[];
   return s.length?'🎯 '+s.join(' · '):''; }
 function sayFull(txt){ tuto('jauge'); if (!txt) return; const b=$('fullsay'); b.textContent='« '+txt+' »'; b.classList.add('on'); clearTimeout(b._t); b._t=setTimeout(()=>b.classList.remove('on'),3500); }
 function onLog(){ const l=$('log'); if (!l||!G) return; l.innerHTML=G.log.slice(0,40).map(e=>`<div><span class="${e.side==='O'?'ost':'ald'}">■</span> ${e.s}</div>`).join(''); }
+// effet de la saison sur une case
+function seasonFx(t){ const S=G&&G.season, k=x=>`<span class="ko">${x}</span>`;
+  if (S==='hiver'){
+    if (t==='plaine'||t==='foret') return '❄ Hiver : '+k('+1 PM pour les unités au sol')+' (neige).';
+    if (t==='montagne') return '❄ Hiver : y passer la nuit rend '+k('Enneigé')+' (−1 PM).';
+    if (t==='riviere') return '❄ Hiver : rivière gelée · <span class="ok">l\'infanterie la traverse pour 1 PM</span> · '+k('les navires ne passent plus')+'.'; }
+  if (S==='printemps' && t==='riviere') return '🌧 Printemps : crue · '+k('+1 PM pour l\'infanterie')+'.';
+  if (S==='automne' && ['plaine','foret','marais'].includes(t)) return '🍂 Automne : boue · '+k('+1 PM pour les véhicules à roues et à chenilles')+'.';
+  return ''; }
 // effets de chaque case, bonus et malus (barre du bas)
 const TEFF = {
   plaine:'Terrain ouvert : aucune protection particulière.',
@@ -108,16 +117,21 @@ function updateInfo(){
   if (u && (u.side==='O'||V.has(h.x+','+h.y))){ const d=U(u);
     s+=`<div class="t ${u.side==='O'?'ost':'ald'}">${d.n} <span class="m">(${FAMN[d.fam]}, palier ${d.pal})</span></div>`;
     s+=`<div>PV ${disp(u.hp)}/10 · Dépl. ${mvOf(u)} · ${d.rng[1]?(()=>{ const r=rngAt(u,u.x,u.y); return 'Portée '+(r[0]===r[1]?r[0]:r.join('–')); })():'Ne combat pas'} · Vision ${d.vis}</div>`;
+    if (enneigee(u)) s+=`<div class="m">❄ <span class="ko">Enneigée</span> : −1 déplacement.</div>`;
     const tags=[]; if (d.cap) tags.push('capture'); if (d.trans) tags.push('transporte '+d.trans); if (d.rep) tags.push('répare '+d.rep+' PV'); if (d.copie) tags.push('copie (pannes)'); if (u.panne) tags.push('<b>en panne ce tour</b>'); if (u.cargo.length) tags.push('à bord : '+u.cargo.map(c=>U(c).n).join(', '));
     if (tags.length) s+=`<div class="m">${tags.join(' · ')}</div>`; }
+  const su=s; s='';
   const o=G.own[h.y][h.x]; const ow=ti.prop?(o==null?' (neutre)':o==='O'?' <span class="ost">(Ostral)</span>':' <span class="ald">(Aldaria)</span>'):'';
   s+=`<div class="t" style="margin-top:4px">${ti.n}${ow}</div><div>Défense <span class="stars">${'★'.repeat(ti.def)||'—'}</span>${G.fog&&!V.has(h.x+','+h.y)?' · <span class="m">dans le brouillard</span>':''}</div>`;
   { const fx=TEFF[t]; if (fx) s+=`<div class="m">${fx}</div>`; }
+  { const se=seasonFx(t); if (se) s+=`<div class="m">${se}</div>`; }
   if (ti.prop){ const side=o||'O'; let inc=t==='base'?2000:1000; if (o==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
     s+=`<div class="gold">Rapporte ${money(inc,side)} par tour${o==null?' à qui le capture':''}</div>`;
     if (BUILDS[t]) s+=`<div class="m">Produit : ${BUILDS[t].map(f=>FAMN[f]).join(', ')}</div>`; }
   const c=G.capt[h.x+','+h.y]; if (c) s+='<div class="m">Capture en cours : encore 1 tour.</div>';
-  el.innerHTML=s;
+  // unité et case côte à côte : tout reste lisible dans le bandeau
+  el.innerHTML = su ? `<div class="ic">${su}</div><div class="ic">${s}</div>` : `<div class="ic">${s}</div>`;
+  el.classList.toggle('two', !!su);
 }
 // ---------- bulle de prévision au-dessus de la cible ----------
 function placeBubble(){

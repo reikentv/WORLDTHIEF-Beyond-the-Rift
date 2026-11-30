@@ -65,6 +65,8 @@ function costFor(def, x, y){
   }
   return c;
 }
+// hiver : une unité à pied qui commence son tour sur une montagne est « Enneigée »
+const enneigee = u => !!(G && G.season==='hiver' && isFoot(u) && u.ox!=null && G.map[u.oy] && G.map[u.oy][u.ox]==='montagne' && u.x===u.ox && u.y===u.oy);
 function mvOf(u){
   let m = U(u).mv; const s = u.side, ground = !['air','naval','glisnav'].includes(U(u).mt);
   if (pw(s,'kessler')==='p' && ground) m+=1;

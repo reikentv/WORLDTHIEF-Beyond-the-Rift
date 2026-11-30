@@ -110,14 +110,6 @@ function wmDraw(){
   // brouillard des régions pas encore atteintes
   if (kind==='A' && !WM.final){ const R=regionRect(arc); if (R.x0>0){ x.fillStyle='rgba(12,10,20,.975)'; x.fillRect(-50,-50,R.x0+50,WMA.H*S+100); wmFogEdge(x,R.x0); }
     if (fogNew!=null && WM.fogK>0){ const Rn=regionRect(fogNew), Ro=regionRect(fogNew-1); x.fillStyle=`rgba(12,10,20,${.975*WM.fogK})`; x.fillRect(Rn.x0,-50,Ro.x0-Rn.x0,WMA.H*S+100); } }
-  // chemin : arc en cours vif, anciens arcs estompés (ou cachés)
-  const showAll=$('wmAll').checked || WM.final;
-  const pts=done.map(id=>({id,p:placeOf(id),a:arcOfMission(id)}));
-  for (let i=1;i<pts.length;i++){ const A=pts[i-1], B=pts[i]; const cur=B.a===arc || kind==='O' || WM.final; if (!cur && !showAll) continue;
-    const ax=A.p[0]*S, ay=A.p[1]*S, bx=B.p[0]*S, by=B.p[1]*S; x.setLineDash(cur?[10*sz+4,7*sz+3]:[]);
-    if (cur){ x.strokeStyle='#1a1424'; x.lineWidth=6*sz+3; x.beginPath(); x.moveTo(ax,ay); x.lineTo(bx,by); x.stroke(); }
-    x.strokeStyle=cur?'#f0c850':'rgba(240,200,80,.4)'; x.lineWidth=cur?3*sz+2:2*sz+1; x.beginPath(); x.moveTo(ax,ay); x.lineTo(bx,by); x.stroke(); }
-  x.setLineDash([]);
   // repères
   const ch=wmChoices().filter(id=>((kind==='O')===/^P/.test(id))); const pulse=(Math.sin(t/300)+1)/2;
   const lbl=(px,py,txt,colr,bg)=>{ x.font=`bold ${Math.round(12*sz+2)}px sans-serif`; const tw=x.measureText(txt).width, pad=5*sz;
@@ -126,7 +118,14 @@ function wmDraw(){
   const R=regionRect(arc); const all=Object.keys(PLACE).filter(id=>(kind==='O')===/^P/.test(id) && MIS[id] && !/^F/.test(id));
   WM.marks=[];
   for (const id of all){ const p=PLACE[id], px=p[0]*S, py=p[1]*S; if (kind==='A' && !WM.final && px<R.x0) continue;
-    const isDone=done.includes(id); if (isDone || ch.includes(id)) continue; if (kind==='A' && !WM.final && arcOfMission(id)>arc) continue; // missions des arcs suivants : cachées if (C.done.some(d=>d!==id && PLACE[d] && PLACE[d][0]===p[0]&&PLACE[d][1]===p[1])) continue;
+    const isDone=done.includes(id); if (isDone || ch.includes(id)) continue;
+    // missions des arcs suivants : cachées
+    if (kind==='A' && !WM.final && arcOfMission(id)>arc) continue;
+    if (C.done.some(d=>d!==id && PLACE[d] && PLACE[d][0]===p[0]&&PLACE[d][1]===p[1])) continue;
+    // embranchement : la mission qu'on n'a pas prise devient une croix rouge (Aldaria)
+    if (wmSkipped(id)){ const cr=(w,c)=>{ x.strokeStyle=c; x.lineWidth=w; x.lineCap='round'; x.beginPath(); const r=4.5*sz+2; x.moveTo(px-r,py-r); x.lineTo(px+r,py+r); x.moveTo(px+r,py-r); x.lineTo(px-r,py+r); x.stroke(); };
+      cr(5*sz+2,'#1a1424'); cr(2.6*sz+1,'#e0463a'); x.lineCap='butt';
+      if (v.z>=1.6) lbl(px,py+7*sz+3,PLACEN[id]||nameOf(id),'#e08070','rgba(30,10,14,.75)'); WM.marks.push({id,px,py,kind:'rate'}); continue; }
     sq(px,py,'#7a7684',4*sz+2); if (v.z>=1.6) lbl(px,py+7*sz+3,PLACEN[id]||nameOf(id),'#b8b4c4','rgba(20,14,30,.75)'); WM.marks.push({id,px,py,kind:'futur'}); }
   for (const id of done){ const p=placeOf(id), px=p[0]*S, py=p[1]*S; sq(px,py,'#7a5ad8',4*sz+2);
     { const ck=(w,c)=>{ x.strokeStyle=c; x.lineWidth=w; x.lineCap='round'; x.lineJoin='round'; x.beginPath(); x.moveTo(px-3.5*sz,py); x.lineTo(px-1*sz,py+3*sz); x.lineTo(px+4.5*sz,py-4*sz); x.stroke(); };
@@ -165,7 +164,7 @@ function wmPick(ev){ const c=$('wm'), r=c.getBoundingClientRect(), dpr=window.de
   let best=null; for (const m of WM.marks||[]){ const d=Math.hypot(m.px-wx,m.py-wy)*v.z; if (d<22*dpr && (!best||d<best.d)) best={...m,d}; } return {best,mx,my,wx,wy}; }
 function wmTip(ev){ const {best}=wmPick(ev); const tip=$('wmTip'); if (!best || WM.anim){ tip.style.display='none'; $('wm').style.cursor=''; return; }
   const id=best.id, m=MIS[id]; const og=best.kind==='choix'?oGenFor(id):null, ag=best.kind==='choix'?aGenFor(id):null;
-  tip.innerHTML = `<div class="small">${best.kind==='choix'?'PROCHAIN LIEU':best.kind==='fait'?'MISSION ACCOMPLIE':'PLUS TARD'} · ${SEASONN[m[5]]||''}</div><b>${nameOf(id)}</b>${og?`<div style="color:#c8b8ff">${GEN[og].n} contre ${NOMS[ag]||ag}</div><div style="color:var(--gold)">Clic pour lancer la mission</div>`:''}`;
+  tip.innerHTML = `<div class="small">${best.kind==='choix'?'PROCHAIN LIEU':best.kind==='fait'?'MISSION ACCOMPLIE':best.kind==='rate'?'NON CHOISIE':'PLUS TARD'} · ${SEASONN[m[5]]||''}</div><b>${nameOf(id)}</b>${og?`<div style="color:#c8b8ff">${GEN[og].n} contre ${NOMS[ag]||ag}</div><div style="color:var(--gold)">Clic pour lancer la mission</div>`:''}`;
   const wr=$('wmWrap').getBoundingClientRect(); tip.style.display='block'; tip.style.left=Math.min(wr.width-tip.offsetWidth-6, ev.clientX-wr.left+16)+'px'; tip.style.top=Math.max(6, ev.clientY-wr.top-tip.offsetHeight-8)+'px';
   $('wm').style.cursor = best.kind==='choix'?'pointer':''; }
 function wmLaunch(id){ if (WM.final || !id) return; const s=nodeNow(); if (Array.isArray(s)) C.chosen[C.step]=id; hide('mhq'); startMission(id); }
@@ -184,7 +183,6 @@ function wmLaunch(id){ if (WM.final || !id) return; const s=nodeNow(); if (Array
   c.addEventListener('touchend', ()=>{ pin=null; });
   $('wmIn').onclick=()=>{ WM.view.z*=1.3; clampView(WM.view,wmArc()); }; $('wmOut').onclick=()=>{ WM.view.z/=1.3; clampView(WM.view,wmArc()); };
   $('wmCenter').onclick=()=>wmRecenter(); $('wmSkip').onclick=()=>wmSkipAnim();
-  $('wmAll').checked=!!OPT.wmAll; $('wmAll').onchange=()=>{ OPT.wmAll=$('wmAll').checked; saveOpt(); };
 })();
 function wmRecenter(){ const arc=wmArc(); WM.view=clampView(fitView(curRect(arc)),arc); }
 function wmSkipAnim(){ if (!WM.anim) return; WM.anim.t0=-1e9; }
@@ -241,3 +239,12 @@ showEnding = async function(){
   await new Promise(res=>{ const go=()=>{ $('wm').removeEventListener('click',go); res(); }; setTimeout(()=>$('wm').addEventListener('click',go),800); setTimeout(go,9000); });
   hide('mhq'); WM.final=null; return _showEnding2();
 };
+
+// mission d'un embranchement laissée de côté : une autre mission du même choix a été jouée
+function wmSkipped(id){
+  if (!C || C.done.includes(id)) return false;
+  const bis=id.replace(/bis$/,''), sib=[];
+  for (const s of ROUTE) if (Array.isArray(s) && s.includes(id)) sib.push(...s.filter(o=>o!==id));
+  if (id!==bis) sib.push(bis); else if (MIS[id+'bis']) sib.push(id+'bis');
+  return sib.some(o=>C.done.includes(o));
+}
