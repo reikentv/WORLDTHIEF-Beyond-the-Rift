@@ -4,7 +4,7 @@ const T = 16;
 // monnaies : Ostral compte en Noyaux, Aldaria en Écus
 const CUR = {O:'Noyaux', A:'Écus'};
 const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
-const VERSION='1.9.1';
+const VERSION='1.10';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
@@ -65,7 +65,7 @@ const UDEF = {
   ['choc',3,'Char rapiécé',7000,5,'chenilles',1,1,1,{}],
   ['art',1,'Batterie à rail',9000,4,'roues',2,5,2,{}],
   ['art',2,'Obusier automoteur',7000,5,'chenilles',2,4,1,{}],
-  ['art',3,'Mortier tracté',5000,4,'roues',2,3,1,{}],
+  ['art',3,'Mortier tracté',5000,4,'roues',2,4,1,{}],
   ['aa',1,'Tourelle laser mobile',7000,5,'chenilles',1,4,3,{}],
   ['aa',2,'Half-track à canons',6000,6,'chenilles',1,4,2,{}],
   ['aa',3,'Camion à mitrailleuses',5000,6,'roues',1,4,2,{}],

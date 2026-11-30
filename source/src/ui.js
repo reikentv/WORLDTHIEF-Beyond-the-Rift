@@ -72,6 +72,7 @@ function refresh(){
 function objText(){ const o=G.obj; const s=[];
   if (o.hold) s.push(`Tenir jusqu'à la fin du jour ${o.hold}`);
   if (o.evac) s.push(`${G.day<o.evac?'évacuation à partir du jour '+o.evac+' · ':''}évacués (${G.faille.length?'par la Faille':'par le bord ouest'}) : ${G.evac}${o.minEvac?' / '+o.minEvac+' minimum':''} · bâtiments détruits : ${G.burned}`);
+  if (o.minBurn) s.push(`bâtiments brûlés : ${G.burned} / ${o.minBurn} minimum`);
   if (o.minEvac && G.map.some(r=>r.includes('entrepot'))) s.push("Priorité : brûler l'entrepôt d'armes (à l'ouest du lac)");
   if (o.minEvac && G.entBurned) s.push("Entrepôt d'armes brûlé ✓");
   if (o.prison) s.push(`Prendre la prison (ville marquée)`);
@@ -105,9 +106,9 @@ const TEFF = {
   marais:'<span class="ko">Ralentit fortement</span> les unités au sol.', ruines:'Reste d\'un bâtiment détruit : ne rapporte plus rien.',
   mer:'Navires et unités aériennes seulement.', lac:'Infranchissable, sauf pour les unités aériennes.',
   faille:'La Faille : lieu de passage entre les mondes.',
-  qg:'<span class="ok">Répare 2 PV par tour</span> (gratuit) · le perdre fait perdre la mission.',
+  qg:'<span class="ok">Répare 2 PV par tour</span> (gratuit) · <span class="ok">rapporte le double</span> · le perdre fait perdre la mission.',
   ville:'<span class="ok">Répare 2 PV par tour</span> aux unités au sol (gratuit).', caserne:'Produit l\'infanterie · <span class="ok">répare 2 PV par tour</span>.',
-  usine:'Produit les véhicules · <span class="ok">répare 2 PV par tour</span>.', base:'Produit et répare les unités aériennes · <span class="ok">rapporte le double</span>.',
+  usine:'Produit les véhicules · <span class="ok">répare 2 PV par tour</span>.', base:'Produit et répare les unités aériennes.',
   port:'Produit et répare les navires.', entrepot:'Entrepôt d\'armes : renforce Aldaria tant qu\'il n\'est pas brûlé.' };
 function updateInfo(){
   const el=$('info'), h=st.hover; if (!h||!inMap(h.x,h.y)){ el.innerHTML=st.mode==='pick'?`<b>${st.pick.msg}</b>`:'<span class="m">Survole une case pour voir ses informations.</span>'; return; }
@@ -125,7 +126,7 @@ function updateInfo(){
   s+=`<div class="t" style="margin-top:4px">${ti.n}${ow}</div><div>Défense <span class="stars">${'★'.repeat(ti.def)||'—'}</span>${G.fog&&!V.has(h.x+','+h.y)?' · <span class="m">dans le brouillard</span>':''}</div>`;
   { const fx=TEFF[t]; if (fx) s+=`<div class="m">${fx}</div>`; }
   { const se=seasonFx(t); if (se) s+=`<div class="m">${se}</div>`; }
-  if (ti.prop){ const side=o||'O'; let inc=t==='base'?2000:1000; if (o==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
+  if (ti.prop){ const side=o||'O'; let inc=t==='qg'?2000:1000; if (o==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
     s+=`<div class="gold">Rapporte ${money(inc,side)} par tour${o==null?' à qui le capture':''}</div>`;
     if (BUILDS[t]) s+=`<div class="m">Produit : ${BUILDS[t].map(f=>FAMN[f]).join(', ')}</div>`; }
   const c=G.capt[h.x+','+h.y]; if (c) s+='<div class="m">Capture en cours : encore 1 tour.</div>';
@@ -179,7 +180,7 @@ function openActionMenu(){
   if (canCapture(u,u.x,u.y)) items.push(['Capturer',()=>{ sfx('capture'); capture(u); terrainDirty=true; finishUnit(u); },'gold']);
   if (u.cargo.length && unloadSpots(u,u.cargo[0]).length) items.push(['Débarquer',()=>{ st.mode='unload'; st.unload={t:u}; hideMenu(); refresh(); }]);
   if (G.obj.evac && G.day>=G.obj.evac && (G.map[u.y][u.x]==='faille' || (!G.faille.length && u.x===0))) items.push(['Évacuer',()=>{ G.units=G.units.filter(z=>z!==u); G.evac++; logMsg(`${U(u).n} évacue par la Faille.`,'O'); hideMenu(); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); checkWin(); },'gold']);
-  const tt=G.map[u.y][u.x]; if (G.obj.evac && U(u).cap && TINFO[tt].prop && tt!=='qg' && G.own[u.y][u.x]==='O') items.push([tt==='entrepot'?"Brûler l'entrepôt d'armes":'Détruire le bâtiment',()=>{ if (G.map[u.y][u.x]==='entrepot') G.entBurned=true; G.map[u.y][u.x]='ruines'; G.own[u.y][u.x]=null; G.burned++; terrainDirty=true; logMsg('Terre brûlée : bâtiment détruit.','O'); finishUnit(u); },'red']);
+  const tt=G.map[u.y][u.x]; if ((G.obj.evac || G.obj.minBurn) && U(u).cap && TINFO[tt].prop && tt!=='qg' && G.own[u.y][u.x]==='O') items.push([tt==='entrepot'?"Brûler l'entrepôt d'armes":'Détruire le bâtiment',()=>{ if (G.map[u.y][u.x]==='entrepot') G.entBurned=true; G.map[u.y][u.x]='ruines'; G.own[u.y][u.x]=null; G.burned++; terrainDirty=true; logMsg('Terre brûlée : bâtiment détruit.','O'); finishUnit(u); },'red']);
   if (G.obj.march && G.map[u.y][u.x]==='faille') items.push([u.cargo.length?'Traverser la Faille (avec les passagers)':'Traverser la Faille',()=>crossFaille(u),'gold']);
   items.push(['Terminer',()=>finishUnit(u)]);
   // déplacée sans agir et encore des PM : « Attendre » garde le reste du déplacement pour plus tard
@@ -369,7 +370,7 @@ function afterTurnStart(){
   if (typeof CAMP!=='undefined' && CAMP && C.cur==='M11B' && G.turn==='O' && G.day===3 && !G.evtM11B){ G.evtM11B=true; st.busy=true; playScene('M11B','pendant').then(()=>{ st.busy=false; refresh(); }); } banner(G.turn==='O'?`Jour ${G.day} — Hégémonie d'Ostral`:"Royaumes d'Aldaria", G.turn); terrainDirty=true; refresh(); if (G.turn==='A') setTimeout(aiTurn, 700); }
 function banner(txt,side){ const b=$('banner'); b.textContent=txt; b.className=side==='O'?'ost on':'ald on'; clearTimeout(b._t); b._t=setTimeout(()=>b.className=b.className.replace(' on',''),1300); }
 function onGameEnd(){ refresh(); if (!CAMP && G.winner==='O') stat('escarmouches'); sfx(G.winner==='O'?'victoire':'defaite'); playMusic('menu'); if (CAMP) return campaignGameEnd(); setTimeout(async()=>{ await showResult(G.winner==='O', G.why==='abandon'?'Partie abandonnée':'Escarmouche'); $('endt').textContent=G.winner==='O'?'Victoire !':'Défaite…'; $('endt').className=G.winner==='O'?'ost':'ald';
-  $('endp').textContent=(G.why==='evac'?'Pas assez d\'unités évacuées.':G.why==='abandon'?'Tu as quitté la partie.':G.why==='qg'?(G.winner==='O'?'Le QG ennemi est capturé.':'Aldaria a pris ton QG.'):(G.winner==='O'?"L'armée ennemie est anéantie.":'Ton armée a été détruite.'))+` (jour ${G.day})`; { const L=VICDEF[G.gen.O==='corwinO'?'corwin':G.gen.O]; if (L) $('endp').textContent += ' — « '+L[G.winner==='O'?0:1][1]+' »'; }
+  $('endp').textContent=(G.why==='evac'?'Pas assez d\'unités évacuées.':G.why==='burn'?'Pas assez de bâtiments brûlés.':G.why==='abandon'?'Tu as quitté la partie.':G.why==='qg'?(G.winner==='O'?'Le QG ennemi est capturé.':'Aldaria a pris ton QG.'):(G.winner==='O'?"L'armée ennemie est anéantie.":'Ton armée a été détruite.'))+` (jour ${G.day})`; { const L=VICDEF[G.gen.O==='corwinO'?'corwin':G.gen.O]; if (L) $('endp').textContent += ' — « '+L[G.winner==='O'?0:1][1]+' »'; }
   $('endimg').src=portrait(G.gen[G.winner], G.winner==='O'?'joie':'joie'); show('mend'); }, 700); }
 // ---------- boutons ----------
 $('bend').onclick=()=>{ if (st.busy||G.turn!=='O') return; st.sel=null; st.mode='idle'; hideMenu(); endTurn(); afterTurnStart(); };

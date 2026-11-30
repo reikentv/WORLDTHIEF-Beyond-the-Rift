@@ -26,7 +26,7 @@ const MIS = {
  M16A:["La Forteresse d'Aubeterre",2,'varenko','gaspard','M16A','hiver',1], M16B:['Les Plaines de Rouvre',2,'pip','brune','M16B','hiver',0],
  M16C:["L'Observatoire d'Odran",2,'veyne','odran','M16C','hiver',1],
  M17A:['Le Port de Valmoor (renforcé)',2,'pip','corwin','M17A','printemps',1], M17B:['Les Haras de Bellegarde',2,'kessler','gaspard','M17B','printemps',1],
- M18:['La Chute de Hautbrune',2,'veyne','brune','M18','printemps',1,{hold:12,evac:7,waves:[3,6,9]}],
+ M18:['La Chute de Hautbrune',2,'veyne','brune','M18','printemps',1,{hold:12,minBurn:5,waves:[3,6,9]}],
  M19A:['Les Ruines de Ferrand',3,'kessler','gaspard','M19A','ete',1], M19B:['Le Ciel de Cendres',3,'varenko','corwin','M19B','ete',1],
  M20:['Libération',3,'varenko','brune','M20','ete',1,{prison:1}], M20bis:['La Route des Réfugiés',3,'serena','brune','M20bis','ete',1,{escort:1}],
  M21A:['Les Forges de Grell',3,'serena','tobias','M21A','automne',1], M21B:['Le Barrage de Sève',3,'veyne','odran','M21B','automne',1],

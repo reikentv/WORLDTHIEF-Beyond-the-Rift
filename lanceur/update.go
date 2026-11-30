@@ -15,7 +15,7 @@ import (
 )
 
 // Version du jeu embarquée dans le lanceur (comparée au dernier « release » GitHub).
-const Version = "1.9.1"
+const Version = "1.10"
 const repoAPI = "https://api.github.com/repos/reikentv/WORLDTHIEF-Beyond-the-Rift/releases/latest"
 // Secours sans « release » : un fichier version.json à la racine du dépôt.
 const versionJSON = "https://raw.githubusercontent.com/reikentv/WORLDTHIEF-Beyond-the-Rift/main/version.json"

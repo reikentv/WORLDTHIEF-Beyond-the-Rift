@@ -126,7 +126,7 @@ const AFTER = {
      await playLines([say('pip',"Mon père n'a rien payé pour moi. Rien. C'est vous qui êtes venus.",'determination'), say('pip',"Je ne veux plus être le fils de quelqu'un.",'determination'), narr('Pip s\'émancipe : nouveaux pouvoirs, nouveau passif.')]); }
    else if (l>=40){ C.st.pip='ok'; await playLines([say('pip','Je savais que Papa vous enverrait !','joie')]); }
    else { C.st.pip='traitre'; await playLines([say('pip','Vous m\'avez laissé pourrir ici. Aldaria, elle, m\'a nourri.','colere'), narr('Pip passe à l\'ennemi.')]); } },
- M10bis: async()=>{ await news(['Une lettre arrive d\'Aldaria : Pip est mort en captivité.']); },
+ M10bis: async()=>{ annonce('pip', true); },
  M11B: async()=>{ await choose('La mère de Gaspard','La mère de Gaspard vit encore au château de Montclair.',[
    ['La laisser chez elle',()=>{ brut(-3); resp('gaspard',2); }],
    ['La prendre en otage',()=>{ brut(3); resp('gaspard',-3); }]],'kessler'); },
@@ -149,7 +149,7 @@ const AFTER = {
    const L=[say('varenko','Repli général.','colere')];
    if (present('veyne') && cap!=='veyne'){ L.push(say('veyne','Partez. Je couvre la retraite.','determination'));
      if (!C.f.reserveVeyne){ C.st.veyne='mort'; L.push(narr('Veyne ne revient pas de Hautbrune.')); } else L.push(narr('Grâce à la réserve, Veyne rejoint les lignes.')); }
-   if (cap){ L.push(say(cap,'Attendez-moi ! Attendez !','peur')); L.push(narr(`${NOMS[cap]} est capturé${cap==='serena'||cap==='varenko'?'e':''}.`)); if (C.captive && C.captive!==cap && C.st[C.captive]==='captif'){ const o=C.captive; C.st[o]='abandonne'; L.push(narr(o==='pip'?'Une lettre arrive d\'Aldaria : Pip est mort en captivité.':`Personne n'est venu chercher ${NOMS[o]}. On ne le reverra plus.`)); } C.st[cap]='captif'; C.captive=cap; C.captiveSince=0; loy(cap,-10); }
+   if (cap){ L.push(say(cap,'Attendez-moi ! Attendez !','peur')); L.push(narr(`${NOMS[cap]} est capturé${cap==='serena'||cap==='varenko'?'e':''}.`)); if (C.captive && C.captive!==cap && C.st[C.captive]==='captif'){ const o=C.captive; C.st[o]='abandonne'; annonce(o); } C.st[cap]='captif'; C.captive=cap; C.captiveSince=0; loy(cap,-10); }
    await playLines(L); },
  M19A: async()=>{ await choose('Réfugiés dans les ruines','Des réfugiés d\'Aldaria se cachent dans les ruines de Ferrand.',[
    ['Les nourrir (−1 500 Noyaux à la prochaine mission)',()=>{ brut(-3); C.f.bonusFonds=-1500; resp('brune',1); }],
@@ -221,12 +221,11 @@ async function advance(){
   if (s==='M10' && C.f.pipChoix!=='abandon'){ C.step++; saveC(); return advance(); }   // libération de Pip : au choix sur la carte
   if (s==='M20' && C.f.captifChoix!=='abandon'){ C.step++; saveC(); return advance(); }
   if ((s==='#ARC3'||s==='#FIN') && C.captive && C.st[C.captive]==='captif'){ const g=C.captive; C.captive=null;
-    if (g==='pip'){ C.st.pip='abandonne'; await news(['Une lettre arrive d\'Aldaria : Pip est mort en captivité.']); }
-    else { C.st[g]='abandonne'; await news([`Personne n'est venu chercher ${NOMS[g]}. On ne le reverra plus.`]); } saveC(); }
+    C.st[g]='abandonne'; annonce(g, s==='#FIN'); if (s==='#FIN') await flushAnnonces(); saveC(); }
   if (s==='#ARC3'){ await playScene('ARC3'); await tuto('pannes');
     if (C.captive) await choose(`${NOMS[C.captive]} est captif`,'Aldaria garde le général capturé à Hautbrune.',[
       ['Préparer sa libération',()=>{ loy(C.captive,up(1)); C.f.captifChoix='liberer'; }],
-      ['L\'abandonner',()=>{ brut(3); C.f.captifChoix='abandon'; C.st[C.captive]='abandonne'; C.captive=null; }]],'varenko');
+      ['L\'abandonner',()=>{ brut(3); C.f.captifChoix='abandon'; C.st[C.captive]='abandonne'; annonce(C.captive); C.captive=null; }]],'varenko');
     else C.f.captifChoix='abandon';
     if (C.st.corwin==='allie'){ const g=leastLoyal(['varenko']);
       if (g) await choose('Corwin exige une place','« Je veux une vraie place de général. Celle de '+NOMS[g]+', par exemple. »',[

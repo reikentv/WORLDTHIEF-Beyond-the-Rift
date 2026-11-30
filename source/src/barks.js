@@ -164,7 +164,7 @@ const RIVALS = [
   [['pip','peur','Combien pour que tu partes ?'],['corwin','moqueur','Plus que tu n\'en as.'],['pip','colere','Papa en a !'],['corwin','joie','Alors appelle-le.']]]},
  {a:'pipE',b:'corwin', arcs:[
   [['corwin','moqueur','Papa n\'est plus là pour payer ?'],['pip','determination','Non. Cette fois, c\'est moi qui fixe le prix.']],
-  [['corwin','moqueur','Papa n\'est plus là pour payer ?'],['pip','determination','Non. Cette fois, c\'est moi qui fixe le prix.']],
+  [['corwin','doute','T\'as l\'air différent, gamin. Moins cher.'],['pip','determination','Je ne suis plus à vendre.'],['corwin','moqueur','Tout le monde est à vendre. Faut juste trouver le prix.']],
   [['corwin','neutre','Tu as changé, gamin.'],['pip','determination','Toi, non. C\'est pour ça que je vais gagner.'],['corwin','doute','…On verra.']]]},
 ];
 // âges et descriptions des fiches (validés)

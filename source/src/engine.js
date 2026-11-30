@@ -9,6 +9,7 @@ function newGame(cfg){
   const map = [], own = [];
   for (let y=0;y<H;y++){ map.push([]); own.push([]);
     for (let x=0;x<W;x++){ map[y].push(LET[M.grid[y][x]]||'plaine'); own[y].push(M.own[x+','+y]==='O'?'O':M.own[x+','+y]==='A'?'A':null); } }
+  if (cfg.parity && typeof parityBuildings==='function') parityBuildings(map, own, W, H);
   G = {W,H,map,own,units:[],turn:'O',day:1,season:cfg.season,fog:cfg.fog,mapId:cfg.map,
     gen:{O:cfg.genO,A:cfg.genA}, pal:{O:cfg.palO,A:cfg.palA}, funds:{O:cfg.fundsO,A:cfg.fundsA},
     meter:{O:0,A:0}, uses:{O:0,A:0}, gmax:{O:GEN[cfg.genO].jauge,A:GEN[cfg.genA].jauge}, power:{O:null,A:null},
@@ -289,7 +290,7 @@ function startTurn(side){
   if (G.eff.prime && G.eff.prime.side===side) G.eff.prime=null;
   if (side==='A'){ G.eff.fil.forEach(f=>f.turns--); G.eff.fil=G.eff.fil.filter(f=>f.turns>0); }
   // revenus
-  let inc=0; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.own[y][x]===side && TINFO[G.map[y][x]].prop) inc+=G.map[y][x]==='base'?2000:1000;
+  let inc=0; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.own[y][x]===side && TINFO[G.map[y][x]].prop) inc+=G.map[y][x]==='qg'?2000:1000;
   if (side==='A') inc=Math.round(inc*(G.mods.incA||1)/100)*100;
   G.funds[side]+=inc;
   if (side==='A' && G.obj.waves && G.obj.waves.includes(G.day)) reinforce();
@@ -309,7 +310,7 @@ function endTurn(){
   if (G.over) return;
   for (const u of G.units) u.done=false;
   clearStale(); G.eff.blind[G.turn]=false;
-  if (G.turn==='O') startTurn('A'); else { G.day++; if (G.obj.hold && G.day>G.obj.hold){ if (G.obj.minEvac && G.evac<G.obj.minEvac) endGame('A','evac'); else endGame('O','hold'); return; } startTurn('O'); if (G.obj.escort){ moveEscort(); G.units.forEach(u=>{ if (u.escort) u.done=true; }); } }
+  if (G.turn==='O') startTurn('A'); else { G.day++; if (G.obj.hold && G.day>G.obj.hold){ if (G.obj.minEvac && G.evac<G.obj.minEvac) endGame('A','evac'); else if (G.obj.minBurn && G.burned<G.obj.minBurn) endGame('A','burn'); else endGame('O','hold'); return; } startTurn('O'); if (G.obj.escort){ moveEscort(); G.units.forEach(u=>{ if (u.escort) u.done=true; }); } }
 }
 function checkWin(){
   if (G.over) return;

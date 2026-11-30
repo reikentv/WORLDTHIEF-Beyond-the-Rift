@@ -117,10 +117,11 @@ function wmDraw(){
   const sq=(px,py,c,r)=>{ x.fillStyle='#1a1424'; x.fillRect(px-r-1.5*sz,py-r-1.5*sz,2*r+3*sz,2*r+3*sz); x.fillStyle=c; x.fillRect(px-r,py-r,2*r,2*r); };
   const R=regionRect(arc); const all=Object.keys(PLACE).filter(id=>(kind==='O')===/^P/.test(id) && MIS[id] && !/^F/.test(id));
   WM.marks=[];
-  for (const id of all){ const p=PLACE[id], px=p[0]*S, py=p[1]*S; if (kind==='A' && !WM.final && px<R.x0) continue;
+  const ALLM=OPT.admin&&OPT.allMis;
+  for (const id of all){ const p=PLACE[id], px=p[0]*S, py=p[1]*S; if (kind==='A' && !WM.final && px<R.x0 && !ALLM) continue;
     const isDone=done.includes(id); if (isDone || ch.includes(id)) continue;
     // missions des arcs suivants : cachées
-    if (kind==='A' && !WM.final && arcOfMission(id)>arc) continue;
+    if (kind==='A' && !WM.final && arcOfMission(id)>arc && !ALLM) continue;
     if (C.done.some(d=>d!==id && PLACE[d] && PLACE[d][0]===p[0]&&PLACE[d][1]===p[1])) continue;
     // embranchement : la mission qu'on n'a pas prise devient une croix rouge (Aldaria)
     if (wmSkipped(id)){ const cr=(w,c)=>{ x.strokeStyle=c; x.lineWidth=w; x.lineCap='round'; x.beginPath(); const r=4.5*sz+2; x.moveTo(px-r,py-r); x.lineTo(px+r,py+r); x.moveTo(px+r,py-r); x.lineTo(px-r,py+r); x.stroke(); };
@@ -164,7 +165,7 @@ function wmPick(ev){ const c=$('wm'), r=c.getBoundingClientRect(), dpr=window.de
   let best=null; for (const m of WM.marks||[]){ const d=Math.hypot(m.px-wx,m.py-wy)*v.z; if (d<22*dpr && (!best||d<best.d)) best={...m,d}; } return {best,mx,my,wx,wy}; }
 function wmTip(ev){ const {best}=wmPick(ev); const tip=$('wmTip'); if (!best || WM.anim){ tip.style.display='none'; $('wm').style.cursor=''; return; }
   const id=best.id, m=MIS[id]; const og=best.kind==='choix'?oGenFor(id):null, ag=best.kind==='choix'?aGenFor(id):null;
-  tip.innerHTML = `<div class="small">${best.kind==='choix'?'PROCHAIN LIEU':best.kind==='fait'?'MISSION ACCOMPLIE':best.kind==='rate'?'NON CHOISIE':'PLUS TARD'} · ${SEASONN[m[5]]||''}</div><b>${nameOf(id)}</b>${og?`<div style="color:#c8b8ff">${GEN[og].n} contre ${NOMS[ag]||ag}</div><div style="color:var(--gold)">Clic pour lancer la mission</div>`:''}`;
+  tip.innerHTML = `<div class="small">${best.kind==='choix'?'PROCHAIN LIEU':best.kind==='fait'?'MISSION ACCOMPLIE':best.kind==='rate'?'NON CHOISIE':'PLUS TARD'}${OPT.admin&&OPT.allMis&&best.kind!=='choix'?' · <span style="color:var(--gold)">Triche : clic pour la jouer</span>':''} · ${SEASONN[m[5]]||''}</div><b>${nameOf(id)}</b>${og?`<div style="color:#c8b8ff">${GEN[og].n} contre ${NOMS[ag]||ag}</div><div style="color:var(--gold)">Clic pour lancer la mission</div>`:''}`;
   const wr=$('wmWrap').getBoundingClientRect(); tip.style.display='block'; tip.style.left=Math.min(wr.width-tip.offsetWidth-6, ev.clientX-wr.left+16)+'px'; tip.style.top=Math.max(6, ev.clientY-wr.top-tip.offsetHeight-8)+'px';
   $('wm').style.cursor = best.kind==='choix'?'pointer':''; }
 function wmLaunch(id){ if (WM.final || !id) return; const s=nodeNow(); if (Array.isArray(s)) C.chosen[C.step]=id; hide('mhq'); startMission(id); }
@@ -175,7 +176,8 @@ function wmLaunch(id){ if (WM.final || !id) return; const s=nodeNow(); if (Array
   window.addEventListener('mousemove', e=>{ if (WM.drag){ const dpr=window.devicePixelRatio||1; const dx=(e.clientX-WM.drag.x)*dpr/WM.view.z, dy=(e.clientY-WM.drag.y)*dpr/WM.view.z; if (Math.abs(dx)+Math.abs(dy)>2) WM.drag.moved=true;
       WM.view.cx=WM.drag.cx-dx; WM.view.cy=WM.drag.cy-dy; clampView(WM.view,wmArc()); } else if ($('mhq').classList.contains('on')) wmTip(e); });
   window.addEventListener('mouseup', e=>{ const d=WM.drag; WM.drag=null; c.classList.remove('drag'); if (!d || d.moved || !$('mhq').classList.contains('on')) return;
-    const {best}=wmPick(e); if (best && best.kind==='choix' && !WM.final) wmLaunch(best.id); });
+    const {best}=wmPick(e); if (best && best.kind==='choix' && !WM.final) wmLaunch(best.id);
+    else if (best && OPT.admin && OPT.allMis && !WM.final){ hide('mhq'); REPLAY=true; startMission(best.id); } });
   c.addEventListener('dblclick', ()=>wmRecenter());
   // tactile : glisser pour déplacer, pincer pour zoomer
   let pin=null; c.addEventListener('touchstart', e=>{ if (e.touches.length===2){ const [a,b]=e.touches; pin={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY), z:WM.view.z}; } }, {passive:true});

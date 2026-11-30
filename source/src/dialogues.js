@@ -171,3 +171,120 @@ afterTurnStart = (old => function(){ old();
   let n=0; const go=()=>{ if (!G || G.over || G.turn!=='O') return; if ((st.busy || $('scene').classList.contains('on') || (typeof IT!=='undefined' && IT.k)) && n++<60){ setTimeout(go,300); return; } tuto('neige'); };
   setTimeout(go,900);
 })(afterTurnStart);
+
+// ---------- échanges de rivaux propres à une mission (sinon : celui de l'arc) ----------
+const MISRIV = {
+ M11B:{a:'kessler',b:'gaspard',l:[['gaspard','colere','Vous êtes chez moi, Kessler. Essuyez vos bottes.'],['kessler','moqueur','J\'ai un bras en métal et des bottes pleines de boue. Je fais ce que je peux.'],['gaspard','determination','Alors faites-le dehors.']]},
+ M15A:{a:'kessler',b:'gaspard',l:[['gaspard','neutre','Il fait trop froid pour un duel.'],['kessler','joie','Parfait, mon bras ne gèle pas. Le tien, si.'],['gaspard','moqueur','…C\'est déloyal.']]},
+ M17B:{a:'kessler',b:'gaspard',l:[['gaspard','colere','Ces chevaux ont été élevés par mon père. N\'y touchez pas.'],['kessler','surprise','Je comptais pas les manger, hein.'],['gaspard','doute','Avec vous, on ne sait jamais.']]},
+ M22B:{a:'kessler',b:'gaspard',l:[['gaspard','determination','Si je dois tomber, que ce soit sur ce pont.'],['kessler','neutre','Personne ne tombe avant la fin de la bataille, chevalier.'],['gaspard','moqueur','Vous dites ça à chaque fois.']]},
+ M14A:{a:'varenko',b:'brune',l:[['brune','colere','Ces vignes ont cent ans. Marchez autour, si vous savez faire.'],['varenko','neutre','Je marcherai où l\'ennemi se cache.'],['brune','moqueur','Alors regardez bien : il se cache derrière chaque cep.']]},
+ M20:{a:'varenko',b:'brune',l:[['brune','moqueur','Encore une prison à prendre, Maréchale ? Vous perdez beaucoup de monde.'],['varenko','neutre','Je reprends tout ce que je perds.'],['brune','doute','Ça, j\'ai remarqué.']]},
+ F1:{a:'varenko',b:'brune',l:[['brune','tristesse','On se sera battues tout le long, vous et moi.'],['varenko','neutre','Et vous êtes encore debout. Peu de gens peuvent le dire.'],['brune','determination','Alors finissons-en debout.']]},
+ M17A:{a:'pip',b:'corwin',l:[['corwin','colere','Tu reviens dans mon port ? T\'as rien retenu la première fois ?'],['pip','determination','Si. Par où tes navires s\'enfuient.'],['corwin','moqueur','…Le gamin prend des notes, maintenant.']]},
+};
+MISRIV.F2 = MISRIV.F1;
+rivalExchange = (old => function(){
+  if (typeof CAMP!=='undefined' && CAMP && C && C.cur && MISRIV[C.cur]){ const R=MISRIV[C.cur];
+    const go=G.gen.O==='corwinO'?'corwin':G.gen.O, ga=barkGen('A'); if (R.a===go && R.b===ga) return R.l; }
+  return old(); })(rivalExchange);
+
+// ---------- mort de Pip / général abandonné : l'annonce tombe une mission plus tard ----------
+function annonce(g, now){ if (!C || !g) return; C.annonces=C.annonces||[]; if (C.annonces.some(a=>a.g===g)) return;
+  C.annonces.push({g, at: now ? -1 : C.done.length}); saveC(); }
+function annonceLines(g){
+  const pip = g==='pip', nom=NOMS[g]||g, f=FEM.includes(g);
+  const met = C.done.includes('M13') && !!C.f.emissaire, em=C.f.emissaire;
+  const L=[];
+  if (!met){ L.push(narr(pip ? 'Une lettre arrive d\'Aldaria : Pip est mort en captivité.' : `Personne n'est venu chercher ${nom}. On ne ${f?'la':'le'} reverra plus.`)); return L; }
+  if (em==='abattre'){
+    L.push(say('ilmara','Vous avez abattu mon chambellan. Je ne vous enverrai plus personne.','colere'));
+    L.push(pip ? say('ilmara','Le jeune Arkhan est mort dans nos geôles. Vous ne l\'avez pas réclamé. Nous l\'avons enterré. C\'est plus que vous n\'avez fait pour Aldéric.','neutre')
+               : say('ilmara',`Le général ${nom} restera ici. Vous ne l'avez pas réclamé${f?'e':''}. Je ne ${f?'la':'le'} rendrai pas.`,'neutre'));
+  } else {
+    if (em==='renvoyer') L.push(say('alderic','Vous m\'avez jadis renvoyé sans un mot, Madame. Je ne vous rendrai point la pareille.','neutre'));
+    if (pip){ L.push(say('alderic','Madame la Maréchale. Il m\'échoit de vous porter une nouvelle que nul messager ne souhaite porter.','tristesse'));
+      L.push(say('alderic','Le jeune Arkhan s\'est éteint en nos geôles. Personne n\'est venu le quérir.','tristesse'));
+      L.push(say('alderic','Sa Majesté a ordonné qu\'on lui rende les honneurs dus à un officier. Elle vous fait tenir ses effets.','neutre')); }
+    else { L.push(say('alderic',`Le général ${nom} demeure en nos murs. Nul ne l'a réclamé${f?'e':''}, et Sa Majesté ne ${f?'la':'le'} rendra point.`,'neutre'));
+      L.push(say('alderic',`Vous ne ${f?'la':'le'} reverrez plus, Madame. Je tenais à vous le dire en personne.`,'tristesse')); }
+  }
+  if (pip && present('kessler')) L.push(say('kessler','On l\'a laissé là-bas. On l\'a laissé, et c\'est eux qui l\'enterrent.','colere'));
+  if (present('varenko')) L.push(say('varenko', pip && em!=='abattre' ? '… Merci, Messire. Vous pouvez disposer.' : (pip ? '… C\'est noté.' : 'C\'est noté.'),'neutre'));
+  return L;
+}
+async function flushAnnonces(){
+  if (!C || !C.annonces || !C.annonces.length) return;
+  const due=C.annonces.filter(a=>C.done.length>a.at); if (!due.length) return;
+  C.annonces=C.annonces.filter(a=>!due.includes(a)); saveC();
+  for (const a of due) await playLines(annonceLines(a.g));
+}
+showNewRevs = (old => async function(){ await flushAnnonces(); return old(); })(showNewRevs);
+
+// ---------- arc 3 : mêmes bâtiments et mêmes unités des deux côtés ----------
+// bâtiments : pour chaque type qu'Aldaria possède, Ostral en a autant (neutre le plus proche de son QG, sinon une plaine libre près de lui)
+function parityBuildings(map, own, W, H){
+  const hq=s=>{ for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (map[y][x]==='qg' && own[y][x]===s) return [x,y]; return null; };
+  const qO=hq('O'), qA=hq('A'); if (!qO) return;
+  const d=(x,y,q)=>Math.abs(x-q[0])+Math.abs(y-q[1]);
+  for (const t of ['caserne','usine','ville','base','port']){
+    const cnt=s=>{ let n=0; for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (map[y][x]===t && own[y][x]===s) n++; return n; };
+    let miss=cnt('A')-cnt('O');
+    while (miss>0){
+      // un bâtiment neutre de ce type, plus près de notre QG que du leur
+      let best=null, bd=1e9;
+      for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (map[y][x]===t && own[y][x]==null && (!qA || d(x,y,qO)<=d(x,y,qA)) && d(x,y,qO)<bd){ bd=d(x,y,qO); best=[x,y]; }
+      if (!best && t!=='port'){ // sinon : on le construit sur une plaine libre près du QG (pas collé à lui)
+        for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const dd=d(x,y,qO); if (map[y][x]==='plaine' && dd>=2 && (!qA || dd<d(x,y,qA)) && dd<bd){
+          let near=false; for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+dx,Y=y+dy; if (X>=0&&Y>=0&&X<W&&Y<H && own[Y][X]) near=true; } if (!near){ bd=dd; best=[x,y]; } } }
+        if (best) map[best[1]][best[0]]=t; }
+      if (!best) break;
+      own[best[1]][best[0]]='O'; miss--; }
+  }
+}
+// unités : Ostral reçoit la même armée qu'Aldaria (chacun son palier), Aldaria garde une infanterie de plus
+missionCfg = (old => function(id){ const cfg=old(id); const m=MIS[id];
+  if (m && m[1]===3){
+    cfg.parity=true;
+    const F=FORCES[id]||FORCES.M1, O=F.A.map(x=>x.slice());
+    const inf=O.find(x=>x[0]==='inf'); if (inf && inf[1]>1) inf[1]--; else { const il=O.find(x=>x[0]==='infl'); if (il && il[1]>0) il[1]--; }
+    // on ne retire jamais rien à Ostral : s'il avait déjà plus d'une famille (siège de la Faille), il le garde
+    for (const [f,n] of cfg.armyO){ const x=O.find(y=>y[0]===f); if (x) x[1]=Math.max(x[1],n); else O.push([f,n]); }
+    cfg.armyO=O.filter(x=>x[1]>0);
+  }
+  return cfg; })(missionCfg);
+
+// ---------- mode Admin : triche depuis l'état-major ----------
+(()=>{
+  const b=document.createElement('button'); b.id='hqCheat'; b.textContent='Triche'; b.style.display='none';
+  $('hqMenu').parentElement.insertBefore(b, $('hqRev'));
+  const m=document.createElement('div'); m.className='modal'; m.id='mcheatHQ'; m.style.zIndex=27;
+  m.innerHTML='<div class="box" style="width:380px"><h2>Triche — état-major</h2><div id="chqL" style="display:flex;flex-direction:column;gap:6px"></div><p style="text-align:right;margin:10px 0 0"><button id="chqX">Fermer</button></p></div>';
+  document.body.appendChild(m);
+  const L=()=>$('chqL'), sel=(id,opts)=>`<select id="${id}" style="width:100%">${opts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select>`;
+  const done=()=>{ saveC(); hide('mcheatHQ'); openHQ(); };
+  const sub=(html,ok)=>{ L().innerHTML=html+'<div style="display:flex;gap:6px;justify-content:flex-end"><button id="chqBack">Retour</button><button id="chqOk">Valider</button></div>';
+    $('chqBack').onclick=fill; $('chqOk').onclick=()=>{ ok(); }; };
+  const num=(id,lab,v,mn,mx)=>`<label style="display:flex;justify-content:space-between;gap:8px">${lab}<input type="number" id="${id}" min="${mn}" max="${mx}" value="${v}" style="width:80px"></label>`;
+  const items=()=>[
+    ['Régler la loyauté…',()=>sub(OGENS.concat(C.st.corwin==='allie'?['corwin']:[]).map(g=>num('cq_'+g,NOMS[g],C.loy[g],0,100)).join(''),
+      ()=>{ for (const g in C.loy) if ($('cq_'+g)) C.loy[g]=Math.max(0,Math.min(100,+$('cq_'+g).value||0)); done(); })],
+    ['Sauter à une mission…',()=>sub(sel('cqMis',Object.keys(MIS).filter(k=>!/^F/.test(k)&&MAPS[MIS[k][4]]).map(k=>[k,k+' — '+MIS[k][0]])),()=>{
+      const id=$('cqMis').value;
+      if (/^P/.test(id)){ C.pro=+id[1]-1; C.step=0; }
+      else { C.pro=4; C.f.proFini=true; const i=ROUTE.findIndex(s=>s===id || (Array.isArray(s)&&s.includes(id))); if (i>=0) C.step=i; else if (id==='M10bis') C.step=ROUTE.indexOf('M10'); else if (id==='M20bis') C.step=ROUTE.indexOf('M20'); }
+      C.cur=null; C.mid=null; done(); })],
+    ['Obtenir toutes les Révélations',()=>{ C.revs=Object.keys(REV); done(); }],
+    ["Changer l'état d'un général…",()=>sub(sel('cqG',OGENS.concat(['corwin']).map(g=>[g,NOMS[g]]))+sel('cqS',[['ok','Présent'],['captif','Captif'],['mort','Mort'],['traitre',"Passé à l'ennemi"],['abandonne','Abandonné'],['renvoye','Renvoyé'],['allie','Allié (Corwin)'],['ennemi','Ennemi (Corwin)']]),()=>{
+      const g=$('cqG').value, s=$('cqS').value; C.st[g]=s;
+      if (s==='captif'){ C.captive=g; C.captiveSince=0; } else if (C.captive===g) C.captive=null;
+      if (g==='corwin' && s==='allie' && C.loy.corwin==null) C.loy.corwin=50; done(); })],
+    ['Brutalité et résistance…',()=>sub(num('cqB','Brutalité',C.brut,-100,100)+num('cqR','Résistance d\'Aldaria',C.resist,-20,20),()=>{ C.brut=+$('cqB').value||0; C.resist=+$('cqR').value||0; done(); })],
+    ['Voir une fin…',()=>sub(sel('cqF',Object.keys(ALL_VARIANTS).flatMap(F=>ALL_VARIANTS[F].map(v=>[F+'|'+v,FIN_NOM[F]+' — '+v]))),async()=>{
+      const [F,v]=$('cqF').value.split('|'); const prev=C.ending; hide('mcheatHQ'); C.ending={F,v}; await showEnding(); C.ending=prev; saveC(); })],
+    [(OPT.allMis?'✓ ':'')+'Déverrouiller toutes les missions',()=>{ OPT.allMis=!OPT.allMis; if (typeof saveOpt==='function') saveOpt(); fill(); if (typeof toast==='function') toast(OPT.allMis?'Toutes les missions sont jouables depuis la carte (sans faire avancer la campagne).':'Missions de nouveau verrouillées.'); }],
+  ];
+  function fill(){ L().innerHTML=''; for (const [n,f] of items()){ const x=document.createElement('button'); x.textContent=n; x.onclick=()=>{ sfx('clic'); f(); }; L().appendChild(x); } }
+  b.onclick=()=>{ fill(); show('mcheatHQ'); }; $('chqX').onclick=()=>hide('mcheatHQ');
+  setInterval(()=>{ b.style.display = OPT.admin && $('mhq').classList.contains('on') ? '' : 'none'; if (!OPT.admin && OPT.allMis) OPT.allMis=false; }, 400);
+})();
