@@ -66,12 +66,13 @@ document.addEventListener('keydown', e=>{
 }, true);
 // manette : on lit les boutons à chaque image
 const PAD={prev:[], t:0, rep:{}, idx:null};
+const PC={menu:false, on:false, x:innerWidth/2, y:innerHeight/2, t:0, el:null};
 // lecture d'une manette : disposition standard, ou XInput « brute » (croix sur les axes / hat)
 function padState(gp){
   const pressed=gp.buttons.map(b=>!!(b && (b.pressed || b.value>.5)));
   while (pressed.length<16) pressed.push(false);
   const ax=gp.axes[0]||0, ay=gp.axes[1]||0;
-  if (ay<-.6) pressed[12]=true; if (ay>.6) pressed[13]=true; if (ax<-.6) pressed[14]=true; if (ax>.6) pressed[15]=true;
+  if (!PC.menu){ if (ay<-.6) pressed[12]=true; if (ay>.6) pressed[13]=true; if (ax<-.6) pressed[14]=true; if (ax>.6) pressed[15]=true; }
   if (gp.mapping!=='standard'){
     // croix rapportée comme un « hat » sur un axe (valeurs -1 … 1 par huitièmes) : axes 9 ou 6/7 selon les pilotes
     const hat=gp.axes[9]; if (hat!=null && hat>=-1.01 && hat<=1.01 && Math.abs(hat)<1.5 && Math.abs(hat-3.28)>.1){
@@ -83,11 +84,13 @@ const padNow = () => { const gps=navigator.getGamepads?[...navigator.getGamepads
 // boucle incassable : la suivante est programmée avant tout, une erreur ne l'arrête jamais
 (function padLoop(){ requestAnimationFrame(padLoop);
   try{ const gp=padNow();
-  if (gp){ const now=performance.now(); const pressed=padState(gp); PAD.last={gp,pressed};
+  if (gp){ const now=performance.now(); PC.menu=!inGame(); const pressed=padState(gp); PAD.last={gp,pressed};
+    if (PC.menu && !REBIND.on) pcStick(gp, now); else pcHide();
     if (REBIND.on && REBIND.pad){ const i=pressed.findIndex((p,k)=>p&&!PAD.prev[k]); if (i>=0) rebindDone(i); }
     else pressed.forEach((p,i)=>{ const a=Object.keys(OPT.pad).find(k=>+OPT.pad[k]===i); if (!a) return;
       const first=p && !PAD.prev[i], held=p && PAD.prev[i] && ['haut','bas','gauche','droite'].includes(a) && now-(PAD.rep[i]||0)>140;
-      try{ if (first){ PAD.rep[i]=now+180; doAction(a); } else if (held){ PAD.rep[i]=now; doAction(a); } }catch(e){ console.error(e); } });
+      if (first && ['haut','bas','gauche','droite'].includes(a)) pcHide();
+      try{ if (first && a==='confirmer' && pcClick()){} else if (first){ PAD.rep[i]=now+180; doAction(a); } else if (held){ PAD.rep[i]=now; doAction(a); } }catch(e){ console.error(e); } });
     // écran de carte : gâchettes pour le zoom, stick droit pour déplacer la carte
     if (typeof WM!=='undefined' && $('mhq').classList.contains('on') && !WM.anim){ const lt=gp.buttons[6]&&gp.buttons[6].value, rt=gp.buttons[7]&&gp.buttons[7].value;
       if (lt>.3) WM.view.z/=1+.03*lt; if (rt>.3) WM.view.z*=1+.03*rt;
@@ -119,3 +122,53 @@ setInterval(()=>{ const el=$('padTest'); if (!el || !$('mkeys').classList.contai
   if (!gp){ el.textContent='Manette : aucune détectée (appuie sur un bouton de la manette)'; return; }
   const p=padState(gp); const on=p.map((v,i)=>v?(PADN[i]||('#'+i)):null).filter(Boolean);
   el.innerHTML=`Manette : ${gp.id.split('(')[0]} · disposition ${gp.mapping||'non standard'} · ${gp.buttons.length} boutons, ${gp.axes.length} axes<br>Boutons : ${on.join(', ')||'—'}<br>Sticks : ${gp.axes.map(a=>a.toFixed(1)).join(' ')}`; }, 100);
+// ---------- curseur virtuel de la manette : le stick gauche fait office de souris dans les menus et sur la carte ----------
+const pcDiv=document.createElement('div'); pcDiv.id='pcur';
+pcDiv.innerHTML='<svg width="26" height="30" viewBox="0 0 26 30"><path d="M2 2 L2 24 L8 18 L12 28 L16 26 L12 17 L21 17 Z" fill="#f4f0ff" stroke="#1a1424" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+pcDiv.style.cssText='position:fixed;left:0;top:0;z-index:99999;pointer-events:none;display:none;filter:drop-shadow(0 0 4px #8a5aff)';
+document.body.appendChild(pcDiv);
+{ const st=document.createElement('style'); st.textContent='.phover:not(:disabled){filter:brightness(1.3);outline:2px solid #c8b8ff;outline-offset:1px}'; document.head.appendChild(st); }
+function pcShow(){ if (!PC.on){ PC.on=true; const f=document.activeElement; if (f && f!==document.body && f.getBoundingClientRect){ const r=f.getBoundingClientRect(); if (r.width){ PC.x=r.left+r.width/2; PC.y=r.top+r.height/2; } } pcDiv.style.display='block'; } }
+function pcHide(){ if (!PC.on) return; PC.on=false; pcDiv.style.display='none'; pcHover(null); }
+function pcEv(el, type, extra){ if (!el) return; el.dispatchEvent(new MouseEvent(type, Object.assign({clientX:PC.x, clientY:PC.y, bubbles:!/^mouse(enter|leave)$/.test(type), cancelable:true, view:window, button:0, buttons:type==='mousedown'?1:0}, extra||{}))); }
+function pcAt(){ pcDiv.style.display='none'; const el=document.elementFromPoint(PC.x, PC.y); pcDiv.style.display=PC.on?'block':'none'; return el; }
+// survol : comme la souris (mouseover / mouseenter / mousemove, et un reflet sur le bouton visé)
+function pcHover(el){
+  const prev=PC.el; if (el!==prev){
+    document.querySelectorAll('.phover').forEach(x=>x.classList.remove('phover'));
+    const chain=n=>{ const L=[]; for (let x=n; x && x!==document; x=x.parentNode) L.push(x); return L; };
+    const a=chain(prev), b=chain(el);
+    if (prev){ pcEv(prev,'mouseout'); a.filter(x=>!b.includes(x)).forEach(x=>pcEv(x,'mouseleave')); }
+    if (el){ pcEv(el,'mouseover'); b.filter(x=>!a.includes(x)).reverse().forEach(x=>pcEv(x,'mouseenter'));
+      const btn=el.closest && el.closest('button, .rc, select, input, label, [onclick], .card'); if (btn) btn.classList.add('phover'); }
+    PC.el=el; }
+  if (el) pcEv(el,'mousemove');
+}
+function pcStick(gp, now){
+  const dt=Math.min(50, now-(PC.t||now)); PC.t=now;
+  const ax=gp.axes[0]||0, ay=gp.axes[1]||0, m=Math.hypot(ax,ay), dz=.18;
+  if (m<dz) return;
+  pcShow();
+  const k=Math.pow(Math.min(1,(m-dz)/(1-dz)),2)*1.15*dt; // jusqu'à ~1 150 px par seconde, très fin au bord de la zone morte
+  PC.x=Math.max(0,Math.min(innerWidth-2, PC.x+ax/m*k));
+  PC.y=Math.max(0,Math.min(innerHeight-2, PC.y+ay/m*k));
+  pcDiv.style.transform=`translate(${PC.x-2}px,${PC.y-2}px)`;
+  pcHover(pcAt());
+}
+// A : clic à l'endroit du curseur (sauf scène, écran de résultat et effet de pouvoir, qui gardent leur comportement)
+function pcClick(){
+  if (!PC.on || !PC.menu) return false;
+  if (['scene','mres','powerfx'].some(id=>$(id).classList.contains('on'))) return false;
+  if (document.body.classList.contains('mini')) return false;
+  const el=pcAt(); if (!el) return true;
+  if (el.tagName==='INPUT' && el.type==='range'){ const r=el.getBoundingClientRect(), f=Math.max(0,Math.min(1,(PC.x-r.left)/r.width)), mn=+el.min||0, mx=el.max===''?100:+el.max, sp=+el.step||1;
+    el.value=Math.round((mn+f*(mx-mn))/sp)*sp; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); return true; }
+  if (el.tagName==='SELECT'){ el.focus(); const n=el.options.length; if (n){ el.selectedIndex=(el.selectedIndex+1)%n; el.dispatchEvent(new Event('change',{bubbles:true})); } return true; }
+  pcEv(el,'mousemove'); pcEv(el,'mousedown'); pcEv(el,'mouseup'); pcEv(el,'click');
+  if (el.focus && /^(BUTTON|INPUT)$/.test(el.tagName)) el.focus();
+  setTimeout(()=>{ if (PC.on) pcHover(pcAt()); }, 30);
+  return true;
+}
+// la vraie souris reprend la main : le curseur manette disparaît
+window.addEventListener('mousemove', e=>{ if (e.isTrusted) pcHide(); }, true);
+window.addEventListener('resize', ()=>{ PC.x=Math.min(PC.x,innerWidth-2); PC.y=Math.min(PC.y,innerHeight-2); });

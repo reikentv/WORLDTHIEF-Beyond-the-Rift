@@ -138,7 +138,7 @@ const AFTER = {
    await choose("L'émissaire d'Ilmara",'La Reine-Mère propose une trêve.',[
    ['Recevoir l\'émissaire',()=>{ brut(-10); gainRev('R12'); loy('varenko',dn(1)); C.f.emissaire='recevoir'; }],
    ['Le renvoyer',()=>{ resp('*',-1); C.f.emissaire='renvoyer'; }],
-   ['Le faire abattre',()=>{ brut(10); loy('kessler',up(1)); resp('*',-3); C.f.emissaire='abattre'; }]],'veyne'); },
+   ['Le faire abattre',()=>{ brut(10); loy('kessler',up(1)); resp('*',-3); C.f.emissaire='abattre'; }]],'alderic'); },
  M14: async()=>{ if (!present('serena')) return; await choose('La Sève en secret','Séréna veut étudier la Sève, sans le dire à Ostral.',[
    ['Autoriser',()=>{ loy('serena',up(2)); loy('varenko',dn(1)); C.f.etude=true; if (C.done.includes('M12A') && C.loy.serena>=40) gainRev('R13'); }],
    ['Refuser',()=>{ loy('varenko',up(1)); loy('serena',dn(1)); }]],'serena'); },
