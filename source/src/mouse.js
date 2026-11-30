@@ -71,6 +71,7 @@ cv.addEventListener('mousedown', e=>{
   if (e.button!==0 || !canAct()) return;
   const t=tileFromEvent(e); if (!inMap(t.x,t.y)) return; const u=unitAt(t.x,t.y);
   if (!(st.mode==='idle'||st.mode==='move')) return;
+  if (st.sel && st.mode==='move' && st.R && (st.R[t.x+','+t.y]||{}).load) return; // clic sur un transport : on embarque, on ne le sélectionne pas
   if (u && u.side==='O' && !u.done){ if (st.sel!==u){ st.sel=u; st.R=reach(u); st.mode='move'; sfx('select'); st.justSel=true; } else st.justSel=false;
     st.path=[[u.x,u.y]]; st.drag={u,x0:t.x,y0:t.y,moved:false}; refresh(); }
 });
@@ -105,6 +106,7 @@ window.addEventListener('mouseup', async e=>{
     const f=forecast(u,A.e,u.x,u.y); const lo=Math.min(disp(A.e.hp),Math.floor(f.lo/10)), hi=Math.min(disp(A.e.hp),Math.ceil(f.hi/10));
     showMenu([[`Attaquer (−${lo} à −${hi} PV)`,()=>doAttack(u,A.e),'red'],['Annuler',()=>cancel()]]); refresh(); return; }
   st.justSel=false;
+  if (typeof guideTileOK==='function' && !guideTileOK(t.x,t.y)){ st.dragNear=null; cancel(); return; } // tutoriel : seule la case demandée
   let r=st.R && st.R[t.x+','+t.y];
   if (r && r.end){ await moveTo(t.x,t.y); return; }
   // relâché hors de la zone : l'unité va à la case accessible la plus proche de la souris

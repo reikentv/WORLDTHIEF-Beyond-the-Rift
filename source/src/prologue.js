@@ -71,10 +71,7 @@ ITUT.intro=[
   {w:'kessler',e:'colere',t:"Attaque un émeutier : glisse ton unité dessus, ou choisis « Attaquer ».",tiles:()=>G.units.filter(u=>u.side==='A').map(u=>[u.x,u.y]),done:()=>G.units.some(u=>u.side==='O'&&u.atkN>0)||(G.stats&&G.stats.O>0)},
   {w:'kessler',e:'neutre',t:"Termine ton tour : bouton « Fin du tour » ou barre Espace. Les émeutiers vont réagir.",el:'bend',done:()=>G.day>=2},
   {w:'kessler',e:'joie',t:"Une capture prend deux tours : garde ton infanterie dessus. Ensuite, reprends les deux greniers ou disperse la foule.",done:()=>IT.tick>25||(G.nCapt&&G.nCapt.O>0)}];
-const _itStart=itStart; itStart=function(k){ if (k==='intro' && G) IT.nO=G.units.filter(u=>u.side==='O').length; _itStart(k); };
-const _itShow=itShow; itShow=function(){ if (IT.k==='intro' && IT.i===8 && G) IT.nO=G.units.filter(u=>u.side==='O').length; _itShow(); };
 // pendant le tutoriel, les émeutiers attendent l'étape 8
-const _aiTurn=aiTurn; aiTurn=async function(){ if (IT.k==='intro' && IT.i<10 && G && G.turn==='A'){ st.busy=false; endTurn(); afterTurnStart(); return; } return _aiTurn(); };
 // --- anciennes sauvegardes : le prologue est considéré comme fait ---
 const _upg=upgradeSave; upgradeSave=function(c){ _upg(c); if (c.pro==null) c.pro=4; return c; };
 

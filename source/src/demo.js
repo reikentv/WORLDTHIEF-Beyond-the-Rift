@@ -95,3 +95,10 @@ setInterval(()=>{ const on=demoActive(); DEMO.canvas.classList.toggle('on',on); 
 { const _b=$('bopt').onclick; $('bopt').onclick=()=>{ _b(); $('odemo').checked=OPT.demo!==false; };
   $('tOpt').onclick=()=>$('bopt').onclick();
   const _o=$('ookay').onclick; $('ookay').onclick=()=>{ OPT.demo=$('odemo').checked; _o(); }; }
+
+// réduire le menu titre pour regarder la bataille du fond (sans assombrissement) ; un clic le fait revenir
+(()=>{ const b=document.createElement('button'); b.id='bmini'; b.textContent='▾ Regarder la bataille'; document.body.appendChild(b);
+  const upd=()=>{ b.textContent=document.body.classList.contains('mini')?'▴ Revenir au menu':'▾ Regarder la bataille'; b.style.display=$('mtitle').classList.contains('on')&&DEMO.canvas.classList.contains('on')?'block':'none'; };
+  b.onclick=e=>{ e.stopPropagation(); document.body.classList.toggle('mini'); upd(); };
+  $('mtitle').addEventListener('click', e=>{ if (document.body.classList.contains('mini')){ document.body.classList.remove('mini'); upd(); } });
+  setInterval(()=>{ if (!$('mtitle').classList.contains('on')) document.body.classList.remove('mini'); upd(); }, 300); })();

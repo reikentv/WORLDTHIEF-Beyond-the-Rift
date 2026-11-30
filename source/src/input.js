@@ -13,9 +13,11 @@ const PADN = ['A','B','X','Y','LB','RB','LT','RT','Select','Start','Stick G','St
 const actOfKey = k => { for (const a in OPT.keys) if ((OPT.keys[a]||'').toLowerCase()===k.toLowerCase()) return a; return null; };
 // --- ce qui est au premier plan ---
 const topLayer = () => {
-  for (const id of ['mkeys','mquit','mtab','mchoice','mrev','mrevs','mopt','mhelp','mprod','mend','mslots','mdiff','march','mreplay','msetup','mending','mroute','mhq','mtitle']) if ($(id) && $(id).classList.contains('on')) return $(id);
+  for (const id of ['mkeys','mquit','mcheat','mtab','mchoice','mrev','mrevs','mopt','mhelp','mprod','mend','mslots','mdiff','march','mreplay','msetup','mending','mroute','mbrief','mhq','mtitle']) if ($(id) && $(id).classList.contains('on') && !(id==='mtitle' && document.body.classList.contains('mini'))) return $(id);
   if ($('menu').style.display==='flex') return $('menu');
-  return null; };
+  // toute autre fenêtre ouverte
+  const any=[...document.querySelectorAll('.modal.on')].filter(m=>m.id!=='mtitle'||!document.body.classList.contains('mini')).sort((a,b)=>(+getComputedStyle(b).zIndex||0)-(+getComputedStyle(a).zIndex||0))[0];
+  return any||null; };
 const inGame = () => G && !G.over && G.turn==='O' && !st.busy && !topLayer() && !$('scene').classList.contains('on') && !$('mres').classList.contains('on') && !$('powerfx').classList.contains('on');
 function focusables(layer){ return [...layer.querySelectorAll('button, select, input, .rc')].filter(b=>!b.disabled && b.offsetParent!==null); }
 function moveFocus(layer, d){ const L=focusables(layer); if (!L.length) return; let i=L.indexOf(document.activeElement); i = i<0 ? 0 : (i+d+L.length)%L.length; L[i].focus(); L[i].classList.add('kfocus'); }
@@ -33,11 +35,14 @@ function doAction(a){
   if ($('mres').classList.contains('on')){ if (a==='confirmer'||a==='annuler') $('mres').click(); return true; }
   if ($('scene').classList.contains('on')){ if (a==='confirmer') $('scene').click(); return true; }
   if ($('powerfx').classList.contains('on')){ if (a==='confirmer' && skipFx) skipFx(); return true; }
+  // menu réduit : n'importe quel bouton le fait revenir
+  if (document.body.classList.contains('mini')){ document.body.classList.remove('mini'); return true; }
   if (layer){
+    if (!layer.contains(document.activeElement) && ['haut','bas','gauche','droite','confirmer'].includes(a)){ moveFocus(layer,0); return true; }
     if (a==='haut'||a==='gauche'){ moveFocus(layer,-1); return true; }
     if (a==='bas'||a==='droite'){ moveFocus(layer,1); return true; }
     if (a==='confirmer'){ const f=document.activeElement; if (f && layer.contains(f) && f.click){ f.click(); return true; } moveFocus(layer,0); return true; }
-    if (a==='annuler'){ if (layer.id==='menu'){ cancel(); return true; } for (const id of ['mkeys','mtab','mopt','mhelp','mprod','mquit']) if (layer.id===id){ hide(id); return true; } return false; }
+    if (a==='annuler'){ if (layer.id==='menu'){ cancel(); return true; } for (const id of ['mkeys','mtab','mopt','mhelp','mprod','mquit','mcheat','march','mslots','mdiff','mreplay','msetup']) if (layer.id===id){ const back=[...layer.querySelectorAll('button')].find(b=>/^(Retour|Fermer|Annuler)/.test(b.textContent.trim())); if (back) back.click(); else hide(id); if (['march','mslots','mdiff','mreplay','msetup'].includes(id) && !topLayer() && typeof openTitle==='function') openTitle(); return true; } return false; }
     return false; }
   if (!inGame()) return false;
   if (a==='haut') cursorMove(0,-1); else if (a==='bas') cursorMove(0,1); else if (a==='gauche') cursorMove(-1,0); else if (a==='droite') cursorMove(1,0);
