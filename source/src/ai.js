@@ -13,7 +13,7 @@ function aiPlan(u){
   const side=u.side, R=reach(u), V=visibleSet(side); const aggr = side==='A' && G.obj && G.obj.aggr; // mission où Aldaria fonce
   const enemies=G.units.filter(o=>o.side!==side && V.has(o.x+','+o.y));
   let best={score:-1e9,dest:[u.x,u.y],act:'wait'};
-  const consider=(score,dest,act,tgt)=>{ if (score>best.score) best={score,dest,act,tgt}; };
+  const consider=(score,dest,act,tgt)=>{ if (G.devMarks && G.devMarks.some(m=>m[0]===dest[0]&&m[1]===dest[1])) score-=5000; if (score>best.score) best={score,dest,act,tgt}; };
   const goals=[];
   for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (TINFO[G.map[y][x]].prop && G.own[y][x]!==side && (U(u).cap || G.map[y][x]==='qg')) goals.push([x,y]);
   for (const e of enemies) goals.push([e.x,e.y]);

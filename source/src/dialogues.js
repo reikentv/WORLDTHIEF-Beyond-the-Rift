@@ -20,6 +20,7 @@ const DCOND = {
   corwinEnnemi: ()=>C.st.corwin==='ennemi',
   brule: ()=>(C.f.terreBrulee||0)>0,
   kessler: ()=>present('kessler') && C.captive!=='kessler',
+  pipE: ()=>!!C.f.pipEmancipe,
 };
 const _condLine0 = condLine;
 condLine = function(l){
@@ -33,6 +34,7 @@ function prepLines(L, key){
   return L.map(condLine).filter(l=>l && !dead(l)).map(l=>{
     const cap = l.w==='*captif';
     const r = Object.assign({}, l, {t:capTxt(l.t)}); if (cap) r.w = C.captive || 'pip';
+    if (l.w==='*veyne'){ const v=present('veyne') ? 'veyne' : OGENS.filter(g=>g!=='pip'&&present(g)).sort((a,b)=>C.loy[b]-C.loy[a])[0]; if (!v) return null; r.w=v; }
     if (l.w==='*allie') r.w = typeof allyOf==='function' ? allyOf() : 'brune';
     if (l.w==='*second'){ const s2=typeof secondOf==='function' ? secondOf(oGenFor('F3')) : null; if (!s2) return null; r.w=s2.replace(/E$/,''); }
     if (l.w==='*duelO') r.w = oGenFor('F4').replace(/E$/,'').replace(/O$/,'');

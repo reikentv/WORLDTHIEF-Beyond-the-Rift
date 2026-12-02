@@ -170,6 +170,8 @@ function drawFrame(ctx, st){
   const V = visibleSet('O');
   // brouillard
   if (G.fog){ bx.fillStyle='rgba(20,16,40,.45)'; for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (!V.has(x+','+y)) bx.fillRect(x*T,y*T,T,T); }
+  // la Faille va dévorer ces cases : elles clignotent en noir
+  if (G.devMarks && G.devMarks.length){ bx.fillStyle=`rgba(0,0,0,${.3+.4*(.5+.5*Math.sin(st.frame/7))})`; for (const [x,y] of G.devMarks) bx.fillRect(x*T,y*T,T,T); }
   // surbrillances
   for (const [k,col] of st.marks){ const [x,y]=k.split(',').map(Number); bx.fillStyle=col; bx.fillRect(x*T,y*T,T,T); }
   if (G.obj && G.obj.prison){ const [px,py]=G.obj.prison; bx.strokeStyle=(st.frame>>4)%2?'#f0c850':'#fff'; bx.lineWidth=1; bx.strokeRect(px*T+.5,py*T+.5,T-1,T-1); }

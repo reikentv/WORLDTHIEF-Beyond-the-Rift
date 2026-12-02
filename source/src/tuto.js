@@ -19,7 +19,6 @@ const TUTO = {
  brouillard:[['veyne','neutre',"Brouillard. On ne voit que ce que nos unités voient. Avancez prudemment."]],
  retraite:[['varenko','neutre',"Ici, on ne gagne pas : on tient. Survivez jusqu'au dernier jour."],['varenko','neutre',"En fin de mission, une unité sur la Faille peut évacuer."],['varenko','neutre',"Tout bâtiment que vous laissez servira l'ennemi. Détruisez-le avant de partir."]],
  retraite8:[['varenko','neutre',"Ici, tenir ne suffit pas. À partir du jour 7, faites passer au moins cinq unités par la Faille."],['varenko','neutre',"L'entrepôt d'armes d'abord. Chaque autre bâtiment brûlé sera récompensé."]],
- retraite2:[['varenko','neutre',"Ici, pas de Faille. En fin de mission, on évacue par le bord ouest de la carte."]],
  brulerTout:[['varenko','neutre',"Ici, personne ne part. On tient, et on ne laisse rien derrière nous."],
         ['varenko','determination',"Cinq bâtiments en cendres au minimum. Choisissez bien le moment : chaque bâtiment brûlé ne rapporte plus rien."],
         ['varenko','neutre',"Une infanterie sur l'un de nos bâtiments peut le détruire."]],
@@ -56,7 +55,6 @@ async function missionTutos(id){
   if (G.fog) await tuto('brouillard');
   if (G.units.some(u=>U(u).naval) || G.map.some(r=>r.includes('port'))) await tuto('naval');
   if (G.obj.evac) await tuto(G.obj.minEvac?'retraite8':'retraite');
-  if (G.obj.evac && !G.faille.length) await tuto('retraite2');
   if (G.obj.minBurn) await tuto('brulerTout');
   if (G.obj.prison) await tuto('prison');
   if (G.obj.convoy) await tuto('convoi');

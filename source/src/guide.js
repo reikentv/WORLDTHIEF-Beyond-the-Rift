@@ -190,7 +190,6 @@ Object.assign(ITUT, {
   g_hiver: gSurv('serena','neutre',"Hiver : la neige ralentit tout le monde hors des routes, mais les rivières gèlent. Survole une rivière.",()=>{ const r=gAll(t=>t==='riviere'); return r.length?r:gAll(t=>t==='route'); }),
   g_brouillard: gSurv('veyne','neutre',"Brouillard : on ne voit que ce que nos unités voient. Survole une case sombre.",()=>{ const V=visibleSet('O'); return gAll((t,x,y)=>!V.has(x+','+y)).slice(0,60); }),
   g_convoi: gSurv('serena','neutre',"Le convoi file vers l'ouest : détruis deux chariots avant qu'ils ne sortent. Survole-en un.",()=>G.units.filter(u=>u.convoy).map(u=>[u.x,u.y])),
-  g_retraite2: gSurv('varenko','neutre',"Pas de Faille ici : en fin de mission, on évacue par le bord ouest. Survole ce bord.",()=>[...Array(G.H).keys()].map(y=>[0,y])),
   g_negociation: gSurv('veyne','neutre',"Corwin est un marchand : mets la pression sur son QG et il voudra parler. Survole son QG.",()=>gAll((t,x,y)=>t==='qg'&&G.own[y][x]==='A')),
   g_glace: gSurv('serena','neutre',"Ce lac est gelé : l'infanterie peut le traverser, le reste non. Survole-le.",gTer('lac','glace')),
   g_secrete: gSurv('veyne','surprise',"Une mission que personne n'a ordonnée : ce genre de chance ne revient pas. Survole ton QG.",()=>gAll((t,x,y)=>t==='qg'&&G.own[y][x]==='O')),

@@ -169,3 +169,58 @@ canCarry = (old => function(t,u){ return t && t.machine ? false : old(t,u); })(c
 spawnArc3 = (old => function(){ old(); const o=G.obj; if (!o.conf || G.gen.A!=='malvek') return;
   const O=G.units.filter(u=>u.side==='O'); O.forEach((u,i)=>{ const [cx,cy]=o.conf[i%o.conf.length];
     const s=nearAround(cx,cy).filter(([x,y])=>inMap(x,y)&&!unitAt(x,y)&&costFor(U(u),x,y)!=null&&x<=cx).sort((a,b)=>dist(a[0],a[1],cx,cy)-dist(b[0],b[1],cx,cy))[0]; if (s){ u.x=s[0]; u.y=s[1]; } }); })(spawnArc3);
+
+// ======================= 1.12.2 : tutoriels, villes de Malvek, Faille dévorante =======================
+// --- tutoriels des nouveautés : le général prévu parle s'il est là, sinon celui de la mission ---
+function tutoSay(key, w, e, t){ if (TSEEN[key]) return Promise.resolve();
+  const sp = (OGENS.includes(w.replace(/E$/,'')) && C && !present(w.replace(/E$/,''))) ? (TRAITRE[G.gen.O]||G.gen.O).replace(/E$/,'').replace(/O$/,'') : w;
+  TUTO[key]=[[sp,e,t]]; return tuto(key); }
+const TXT_DEVORE = "La Faille grandit. Tous les trois tours, elle avale deux cases : celles où quelqu'un est resté planté. Les cases qui clignotent en noir, quittez-les avant le tour suivant.";
+missionTutos = (old => async function(id){ await old(id); if (!G) return;
+  if (G.g2 && G.g2.O) await tutoSay('deuxGen','varenko','neutre',"Deux états-majors, un seul front. Le bouton sous mon portrait vous donne l'autre commandement : sa jauge, ses pouvoirs.");
+  if (G.units.some(u=>u.renf && u.side==='A')) await tutoSay('renforcee','kessler','colere',"Ses fantassins encaissent comme des murs. Il en faut moitié plus pour en coucher un.");
+  if (G.obj.duel) await tutoSay('duel','kessler','joie',"Personne ne meurt aujourd'hui. Une unité à terre est hors combat, c'est tout. Le premier à cinq a gagné.");
+  if (G.obj.machine2){ await tutoSay('machine','serena','determination',"Elle se charge chaque tour. Deux fois plus vite si un des nôtres et un des siens la touchent.");
+    await tutoSay('devore','serena','peur',TXT_DEVORE); }
+})(missionTutos);
+// la première copie de Malvek : Veyne prévient au début de notre tour suivant
+afterTurnStart = (old => function(){ old(); if (!G || G.over || G.turn!=='O' || !G.malvekVu || TSEEN.copie) return;
+  let n=0; const go=()=>{ if (!G || G.over) return; if ((st.busy || $('scene').classList.contains('on')) && n++<60){ setTimeout(go,300); return; }
+    tutoSay('copie','veyne','doute',"Il ne se bat pas avec ses armes. Il se bat avec les nôtres. Gardez vos pouvoirs pour le bon moment."); };
+  setTimeout(go,900); })(afterTurnStart);
+usePower = (old => function(side, lvl, picks){ const r=old(side, lvl, picks); if (r && genOf(side)==='malvek') G.malvekVu=true; return r; })(usePower);
+
+// --- villes neutres de Malvek : jusqu'à 3 de son côté, hors d'atteinte au premier tour ---
+function malvekCities(map, own, W, H){
+  const at=(s,t)=>{ for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (own[y][x]===s && map[y][x]===t) return [x,y]; return null; };
+  const hA=at('A','qg'), hO=at('O','qg'); if (!hA||!hO) return;
+  const d=(x,y,q)=>Math.abs(x-q[0])+Math.abs(y-q[1]); const cand=[];
+  for (let y=1;y<H-1;y++) for (let x=1;x<W-1;x++){ if (map[y][x]!=='plaine') continue;
+    const da=d(x,y,hA), dO=d(x,y,hO); if (da<7 || da>=dO-2) continue;
+    let near=false; for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){ const t=map[y+dy]&&map[y+dy][x+dx]; if (t && TINFO[t] && TINFO[t].prop) near=true; }
+    if (!near) cand.push([x,y,da]); }
+  cand.sort((a,b)=>a[2]-b[2]); const got=[];
+  for (const c of cand){ if (got.length>=3) break; if (got.some(g=>d(c[0],c[1],g)<3)) continue; got.push(c); map[c[1]][c[0]]='ville'; own[c[1]][c[0]]=null; } }
+missionCfg = (old => function(id){ const cfg=old(id); if (['F2','F3','F5'].includes(id)){ const f=cfg.mapFix; cfg.mapFix=(m,o,W,H)=>{ if (f) f(m,o,W,H); malvekCities(m,o,W,H); }; } return cfg; })(missionCfg);
+
+// --- Deux mondes, une faille : la Faille dévore 2 cases tous les 3 tours (marquées un tour avant) ---
+startTurn = (old => function(side){
+  if (G && G.obj && G.obj.machine2 && !G.over){
+    if (side==='O'){
+      if (G.day%3===0 && G.devMarks && G.devMarks.length){            // 3e tour : elle mange
+        for (const [x,y] of G.devMarks){ const u=unitAt(x,y); if (u && !u.machine){ logMsg(`La Faille engloutit ${U(u).n}.`, u.side); fxPush(x,y,'boom'); G.units=G.units.filter(o=>o!==u); }
+          G.map[y][x]='vide'; G.own[y][x]=null; }
+        G.devMarks=[]; terrainDirty=true; }
+      if (G.day%3===2){                                               // 2e tour : elle choisit
+        const m=G.units.find(u=>u.machine), mk=[];
+        const still=G.units.filter(u=>!u.machine && G.map[u.y][u.x]!=='qg' && u.sx===u.x && u.sy===u.y && !(m && u.x===m.x && u.y===m.y)).sort(()=>Math.random()-.5);
+        for (const u of still){ if (mk.length>=2) break; mk.push([u.x,u.y]); }
+        if (mk.length<2){ const bord=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ if (['vide','faille'].includes(G.map[y][x]) || G.map[y][x]==='qg') continue;
+            if (m && x===m.x && y===m.y) continue; if (mk.some(p=>p[0]===x&&p[1]===y) || unitAt(x,y)) continue;
+            if ([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>inMap(x+dx,y+dy)&&['vide','faille'].includes(G.map[y+dy][x+dx]))) bord.push([x,y]); }
+          bord.sort(()=>Math.random()-.5); while (mk.length<2 && bord.length) mk.push(bord.pop()); }
+        G.devMarks=mk; if (mk.length) logMsg('La Faille gronde… deux cases clignotent en noir : elles seront englouties au prochain tour.', 'O'); }
+    }
+    for (const u of G.units) if (u.side===side){ u.sx=u.x; u.sy=u.y; }   // position au début de son tour
+  }
+  return old(side); })(startTurn);
