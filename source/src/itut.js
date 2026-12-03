@@ -37,7 +37,7 @@ function itStart(k){
 function itShow(){ const s=ITUT[IT.k][IT.i]; const b=$('itut');
   const w = s.w==='@gen' ? ({corwinO:'corwin',pipE:'pip'}[G.gen.O]||G.gen.O) : s.w;
   b.querySelector('img').src=pimg(w,s.e); b.querySelector('.who').textContent=NOMS[w]||GEN[G.gen.O].n; b.querySelector('.txt').textContent=typeof s.t==='function'?s.t():s.t;
-  b.querySelector('.st').textContent=`Étape ${IT.i+1} / ${ITUT[IT.k].length}`+(FORCED.includes(IT.k)?' · fais ce qui est demandé pour continuer':''); b.classList.add('on'); b.classList.toggle('force', FORCED.includes(IT.k));
+  b.querySelector('.st').textContent=`Étape ${IT.i+1} / ${ITUT[IT.k].length}`+(FORCED.includes(IT.k)?' · fais ce qui est demandé pour continuer':' · clic sur la bulle pour continuer'); b.classList.add('on'); b.classList.toggle('force', FORCED.includes(IT.k));
   document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); if (s.el && $(s.el)) $(s.el).classList.add('blinkT'); }
 function itEnd(){ TSEEN['i_'+IT.k]=1; try{ localStorage.setItem('wt_tuto',JSON.stringify(TSEEN)); }catch(e){}
   IT.k=null; $('itut').classList.remove('on'); document.querySelectorAll('.blinkT').forEach(e=>e.classList.remove('blinkT')); }

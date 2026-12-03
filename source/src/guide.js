@@ -6,7 +6,9 @@
 // tous les tutoriels interactifs sont imposés
 const GUIDE_FREE = ['#itut','#scene','#mres','#mchoice','#powerfx','#combatfx','#bubble','#bopt','#bquit','#mopt','#mquit','#mkeys','#bcheat','#mcheat','#mend'];
 const gStep = () => IT.k && ITUT[IT.k] ? ITUT[IT.k][IT.i] : null;
-const gActive = () => !!(gStep() && G && !G.over);
+// seuls les tutoriels du prologue guident pas à pas ; en campagne, ce ne sont que des informations
+const PRO_IT = ['intro','p2','p3','transport'];
+const gActive = () => !!(gStep() && G && !G.over && PRO_IT.includes(IT.k));
 const gArr = v => { if (typeof v==='function'){ try{ v=v(); }catch(e){ v=null; } } return v==null ? [] : Array.isArray(v) ? v : [v]; };
 const gTiles = f => { try{ return f ? (f()||[]) : []; }catch(e){ return []; } };
 function guideTileOK(x,y){ const s=gStep(); if (!gActive()) return true;
@@ -168,7 +170,7 @@ ITUT.transport=[
   {w:'varenko',e:'determination',t:"Ensuite, chaque unité doit rejoindre la Faille et choisir « Traverser ». Survole-la.",hover:()=>G.faille||[],done:gHov(()=>G.faille||[])}];
 
 // tous les tutoriels interactifs sont imposés, sans bouton « Passer »
-FORCED.length=0; FORCED.push(...Object.keys(ITUT));
+FORCED.length=0; FORCED.push(...PRO_IT);
 // le P1 retient l'IA jusqu'à l'étape « Fin du tour »
 aiTurn = (old => async function(){ if (IT.k==='intro' && !IT.endOK && G && G.turn==='A'){ st.busy=false; endTurn(); afterTurnStart(); return; } return old(); })(aiTurn);
 // déclencheurs du prologue
@@ -197,7 +199,7 @@ Object.assign(ITUT, {
   g_aerien: gSurv('kessler','surprise',"Aldaria a une base aérienne. Seuls l'anti-aérien et les avions touchent ses unités volantes. Survole-la.",()=>gAll((t,x,y)=>t==='base'&&G.own[y][x]==='A')),
   g_powEnnemi: [{w:'varenko',e:'neutre',t:"L'ennemi aussi a une jauge, cachée. Quand il frappe, il frappe fort : survole son portrait.",hoverEl:'imgA',done:()=>IT.hovEl==='imgA'}],
 });
-FORCED.length=0; FORCED.push(...Object.keys(ITUT));
+FORCED.length=0; FORCED.push(...PRO_IT);
 // les explications en bloc disparaissent : en mission, chaque tutoriel passe par le format guidé
 const G_DROP = ['bases','naval','retraite','retraite8','prison','jauge']; // déjà couverts par un tutoriel guidé
 tuto = (old => async function(k){

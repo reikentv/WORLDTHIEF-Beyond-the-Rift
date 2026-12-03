@@ -119,7 +119,7 @@ function updateInfo(){
     s+=`<div class="t ${u.side==='O'?'ost':'ald'}">${d.n} <span class="m">(${FAMN[d.fam]}, palier ${d.pal})</span></div>`;
     s+=`<div>PV ${disp(u.hp)}/10 · Dépl. ${mvOf(u)} · ${d.rng[1]?(()=>{ const r=rngAt(u,u.x,u.y); return 'Portée '+(r[0]===r[1]?r[0]:r.join('–')); })():'Ne combat pas'} · Vision ${d.vis}</div>`;
     if (enneigee(u)) s+=`<div class="m">❄ <span class="ko">Enneigée</span> : −1 déplacement.</div>`;
-    const tags=[]; if (d.cap) tags.push('capture'); if (d.trans) tags.push('transporte '+d.trans); if (d.rep) tags.push('répare '+d.rep+' PV'); if (d.copie) tags.push('copie (pannes)'); if (u.panne) tags.push('<b>en panne ce tour</b>'); if (u.cargo.length) tags.push('à bord : '+u.cargo.map(c=>U(c).n).join(', '));
+    const tags=[]; if (d.cap) tags.push('capture'); if (d.trans) tags.push('transporte '+d.trans); if (d.rep) tags.push('répare '+d.rep+' PV'); if (d.copie) tags.push('copie (pannes)'); if (u.panne) tags.push('<b>en panne ce tour</b>'); if (u.cargo.length) tags.push('à bord : '+u.cargo.map(c=>`${U(c).n} (${disp(c.hp)} PV)`).join(', '));
     if (tags.length) s+=`<div class="m">${tags.join(' · ')}</div>`; }
   const su=s; s='';
   const o=G.own[h.y][h.x]; const ow=ti.prop?(o==null?' (neutre)':o==='O'?' <span class="ost">(Ostral)</span>':' <span class="ald">(Aldaria)</span>'):'';

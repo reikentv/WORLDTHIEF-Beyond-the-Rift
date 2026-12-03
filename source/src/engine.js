@@ -11,6 +11,10 @@ function newGame(cfg){
     for (let x=0;x<W;x++){ map[y].push(LET[M.grid[y][x]]||'plaine'); own[y].push(M.own[x+','+y]==='O'?'O':M.own[x+','+y]==='A'?'A':null); } }
   if (cfg.parity && typeof parityBuildings==='function') parityBuildings(map, own, W, H);
   if (cfg.mapFix) cfg.mapFix(map, own, W, H);
+  // cartes maritimes : si Aldaria a un port, Ostral commence avec le port neutre le plus proche de son QG
+  { const P=s=>{ const o=[]; for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (map[y][x]==='port' && own[y][x]===s) o.push([x,y]); return o; };
+    let hq=null; for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (map[y][x]==='qg' && own[y][x]==='O') hq=[x,y];
+    if (hq && P('A').length && !P('O').length){ const n=P(null).sort((a,b)=>Math.abs(a[0]-hq[0])+Math.abs(a[1]-hq[1])-Math.abs(b[0]-hq[0])-Math.abs(b[1]-hq[1]))[0]; if (n) own[n[1]][n[0]]='O'; } }
   G = {W,H,map,own,units:[],turn:'O',day:1,season:cfg.season,fog:cfg.fog,mapId:cfg.map,
     gen:{O:cfg.genO,A:cfg.genA}, pal:{O:cfg.palO,A:cfg.palA}, funds:{O:cfg.fundsO,A:cfg.fundsA},
     meter:{O:0,A:0}, uses:{O:0,A:0}, gmax:{O:GEN[cfg.genO].jauge,A:GEN[cfg.genA].jauge}, power:{O:null,A:null},
@@ -360,7 +364,8 @@ function usePower(side, lvl, picks){
     case 'varenko': if (lvl==='p') for (const id of (picks||[]).slice(0,2)){ const u=G.units.find(o=>o.id===id); if (u) u.atk2=true; } break;
     case 'serena':
       if (lvl==='g' && G.pal[side]===1){ heal(mine.filter(isMachine),50);
-        for (const id of (picks||[]).slice(0,3)){ const u=G.units.find(o=>o.id===id); if (u && isMachine(u) && !u.panne){ u.done=false; u.mvUsed=0; u.atkN=0; } } }
+        // 3 machines au hasard parmi celles qui ont déjà agi
+        mine.filter(u=>isMachine(u)&&u.done&&!u.panne&&!u.machine).sort(()=>Math.random()-.5).slice(0,3).forEach(u=>{ u.done=false; u.mvUsed=0; u.atkN=0; }); }
       else { heal(mine.filter(isMachine),20); if (lvl==='g') G.eff.surcharge=(picks||[]).slice(0,3); } break;
     case 'veyne': if (lvl==='p'){ const p=picks&&picks[0]; if (p) G.eff.smoke.push({side,x:p[0],y:p[1],r:3}); } else G.eff.blind[OPP[side]]=true; break;
     case 'pip': { const spots=nearHQSpots(side, lvl==='g'?3:1); const fams=lvl==='g'?['inf','inf','ecl']:['inf'];

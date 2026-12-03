@@ -135,7 +135,7 @@ spawnArc3 = (old => function(){ old(); const o=G.obj; if (!o.machine2) return;
   const spots=nearAround(u.x,u.y).filter(([x,y])=>inMap(x,y)&&!unitAt(x,y)).sort((a,b)=>dist(a[0],a[1],u.x,u.y)-dist(b[0],b[1],u.x,u.y)||(a[0]-b[0]));
   for (const o of G.units.filter(o=>o.side==='O'&&o!==u)){ const i=spots.findIndex(([x,y])=>!unitAt(x,y)&&costFor(U(o),x,y)!=null&&x<=u.x+1); if (i<0) continue; const [x,y]=spots.splice(i,1)[0]; o.x=x; o.y=y; } })(spawnArc3);
 // la machine est blindée : elle encaisse mieux que n'importe quelle unité
-defMod = (old => function(def){ return old(def) * (def.machine ? .55 : 1); })(defMod);
+defMod = (old => function(def){ return old(def) * (def.machine ? .45 : 1); })(defMod);
 // le duel amical se fait à armes égales
 techOf = (old => function(u){ return G && G.obj && G.obj.duel ? 2 : old(u); })(techOf);
 startTurn = (old => function(side){ const r=old(side);
@@ -224,3 +224,40 @@ startTurn = (old => function(side){
     for (const u of G.units) if (u.side===side){ u.sx=u.x; u.sy=u.y; }   // position au début de son tour
   }
   return old(side); })(startTurn);
+
+// tutoriels de campagne : une simple information, un clic sur la bulle passe à la suite
+$('itut').addEventListener('click', ()=>{ if (!IT.k || FORCED.includes(IT.k) || !ITUT[IT.k]) return;
+  IT.i++; IT.tick=0; if (IT.i>=ITUT[IT.k].length) itEnd(); else itShow(); });
+$('itut').style.cursor='pointer';
+
+// ======================= IA : un pouvoir n'est lancé que s'il sert vraiment ce tour-ci =======================
+aiPowerChoice = function(side){
+  if (G.power[side]) return null;
+  const lvlAI = (G.mods && G.mods.ai) || 'officier';
+  if (lvlAI==='recrue' && Math.random()<.4) return null;          // en Recrue, l'IA rate parfois le bon moment
+  const mine=G.units.filter(u=>u.side===side), V=visibleSet(side);
+  const enemies=G.units.filter(u=>u.side!==side && V.has(u.x+','+u.y));
+  const g0=genOf(side), g=(TRAITRE[g0]||g0);
+  const att=attacksNow(side), hurt=n=>mine.filter(u=>u.hp<=n).length;
+  const myHq=hqOf(side);
+  const urgent = (myHq && enemies.some(e=>dist(e.x,e.y,myHq[0],myHq[1])<=3)) || mine.length<=3;
+  const lacking = mine.length < Math.max(5, enemies.length);
+  const mach = mine.filter(isMachine), cav = mine.filter(u=>['ecl','choc'].includes(U(u).fam));
+  const cavAtt = cav.filter(u=>G.units.some(o=>o.side!==side && V.has(o.x+','+o.y) && dist(u.x,u.y,o.x,o.y)<=U(u).mv+1)).length;
+  const useful=(lvl)=>{ const th=(lvl==='g'?3:2) - (urgent?1:0);
+    switch (g.replace(/E$/,'') + (g==='pipE'?'E':'')){
+      case 'varenko': case 'kessler': return att>=th;
+      case 'serena': return mach.filter(u=>u.hp<=80).length>=th;
+      case 'veyne': return lvl==='g' ? enemies.length>=3 : mine.filter(u=>enemies.some(e=>U(e).rng[1]>1 && dist(e.x,e.y,u.x,u.y)<=U(e).rng[1]+U(e).mv)).length>=th;
+      case 'pip': return lacking && nearHQSpots(side, lvl==='g'?2:1).length>=(lvl==='g'?2:1);
+      case 'pipE': return lvl==='p' ? ((G.nCapt&&G.nCapt[side])||0)>=3 : att>=th;
+      case 'brune': return hurt(80)>=th;
+      case 'corwin': case 'corwinO': return lvl==='p' ? att>=th : enemies.some(e=>U(e).cost>=6000) && att>=1;
+      case 'odran': return !!G.fog && (lvl==='g' ? enemies.length>=2 : enemies.length<3);
+      case 'tobias': return lvl==='g' ? !!G.lastKilled[side] : hurt(60)>=1;
+      case 'gaspard': return cavAtt>=th;
+      case 'malvek': { const P=malvekPick(side,lvl); return !!P && P.s - (lvl==='g'?2:0) > 1.5; }
+      default: return att>=th; } };
+  if (canPower(side,'g')) return useful('g') ? 'g' : null;     // jauge pleine : on garde pour le grand
+  if (canPower(side,'p') && G.meter[side] < G.gmax[side]*.75 && useful('p')) return 'p';
+  return null; };

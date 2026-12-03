@@ -112,7 +112,7 @@ const AFTER = {
    ['L\'épargner et le relever',()=>{ brut(-10); loy('serena',up(2)); loy('kessler',dn(1)); C.f.tobias='epargne'; }]],'serena');
    if (present('pip')) await choose('Une lettre du père de Pip','Le père de Pip veut rappeler son fils à Ostral.',[
    ['Répondre qu\'il mérite sa place',()=>{ loy('pip',up(2)); C.f.proPip=true; }],
-   ['Obéir',()=>{ loy('pip',dn(2)); C.f.pipFils=true; }]],'pip'); },
+   ['Lui donner raison',()=>{ loy('pip',dn(2)); C.f.pipFils=true; }]],'pip'); },
  M7A: async()=>{ await choose('La garnison de Fort Givre','La garnison se rend.',[
    ['La laisser partir',()=>{ brut(-3); resp('gaspard',1); }],
    ['Prisonniers',()=>{}],

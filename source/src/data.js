@@ -4,7 +4,7 @@ const T = 16;
 // monnaies : Ostral compte en Noyaux, Aldaria en Écus
 const CUR = {O:'Noyaux', A:'Écus'};
 const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
-const VERSION='1.12.2';
+const VERSION='1.12.3';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
@@ -36,12 +36,12 @@ const MOVE = {
 const FAM = ['inf','infl','ecl','choc','art','aa','air','sout','nav'];
 const FAMN = {inf:'Infanterie',infl:'Inf. lourde',ecl:'Éclaireurs',choc:'Choc',art:'Artillerie',aa:'Anti-aérien',air:'Aérien',sout:'Soutien',nav:'Naval'};
 const MAT = {
-  inf: {inf:55,infl:45,ecl:12,choc:5, art:15,aa:5, air:7, sout:14,nav:0},
-  infl:{inf:65,infl:55,ecl:85,choc:55,art:70,aa:65,air:16, sout:75,nav:0},
-  ecl: {inf:70,infl:65,ecl:35,choc:6, art:45,aa:5, air:0, sout:45,nav:0},
-  choc:{inf:75,infl:70,ecl:85,choc:55,art:70,aa:65,air:0, sout:75,nav:10},
+  inf: {inf:55,infl:45,ecl:12,choc:5, art:15,aa:5, air:7, sout:14,nav:5},
+  infl:{inf:65,infl:55,ecl:85,choc:55,art:70,aa:65,air:16, sout:75,nav:25},
+  ecl: {inf:70,infl:65,ecl:35,choc:6, art:45,aa:5, air:0, sout:45,nav:10},
+  choc:{inf:75,infl:70,ecl:85,choc:55,art:70,aa:65,air:0, sout:75,nav:25},
   art: {inf:90,infl:85,ecl:80,choc:70,art:75,aa:75,air:0, sout:80,nav:55},
-  aa:  {inf:105,infl:105,ecl:60,choc:25,art:50,aa:45,air:90,sout:50,nav:0},
+  aa:  {air:90},   // l'anti-aérien ne tire que sur ce qui vole
   air: {inf:100,infl:95,ecl:85,choc:70,art:85,aa:50,air:55,sout:85,nav:60},
   sout:{},
   nav: {inf:75,infl:70,ecl:65,choc:50,art:60,aa:60,air:25,sout:60,nav:55}};
@@ -135,7 +135,7 @@ const GEN = {
  serena:{n:'Commandante Séréna Moll',side:'O',jauge:28000,passif:'Machines hors bâtiment : +1 PV au début du tour.',
    p:{n:'Maintenance',q:'Deux minutes. Ne bougez plus.',d:'+2 PV à toutes les machines (tout sauf l\'infanterie).'},
    g:{n:'Surcharge',q:'Toutes les sécurités sautent. Profitez-en.',d:'+2 PV aux machines, et 3 unités choisies retrouvent la technologie du palier 1 pour ce tour.',pick:{n:3,own:1}},
-   g1:{n:'Réparations d\'urgence',q:'Pas le temps de finir. Ça tiendra un tour.',d:'+5 PV à toutes les machines, et 3 machines choisies qui ont déjà agi peuvent rejouer.',pick:{n:3,own:1,machine:1}},
+   g1:{n:'Réparations d\'urgence',q:'Pas le temps de finir. Ça tiendra un tour.',d:'+5 PV à toutes les machines, et 3 machines tirées au hasard parmi celles qui ont déjà agi peuvent rejouer.'},
    full:'Les condensateurs sont chargés.'},
  veyne:{n:'Colonel Aurel Veyne',side:'O',jauge:32000,passif:'Brouillard : ses unités ne sont vues qu\'au contact. Sans brouillard : unités à distance +10 % de dégâts.',
    p:{n:'Écran de fumée',q:'Un peu de brume, pour la discrétion.',d:'Zone de 3 cases : aucune attaque à distance contre tes unités qui s\'y trouvent jusqu\'à ton prochain tour.',pick:{zone:3}},

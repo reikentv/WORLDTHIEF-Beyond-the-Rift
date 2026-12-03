@@ -103,7 +103,9 @@ function aiProduce(side){
     const enemyAir=G.units.some(o=>o.side!==side&&U(o).fam==='air'), myAA=G.units.filter(o=>o.side===side&&U(o).fam==='aa').length;
     let pick=null;
     if (enemyAir && myAA<2) pick=list.find(o=>o.def.fam==='aa');
-    if (!pick){ const w={inf:3,infl:3,ecl:2,choc:3,art:2,aa:1,air:side==='A'?1:2,sout:0,nav:2};
+    // l'anti-aérien ne sert qu'à abattre des avions : on n'en produit que si l'adversaire en a (ou peut en produire)
+    const enemyAirBase=G.map.some((r,yy)=>r.some((t,xx)=>t==='base'&&G.own[yy][xx]===OPP[side]));
+    if (!pick){ const w={inf:3,infl:3,ecl:2,choc:3,art:2,aa:(enemyAir||enemyAirBase)?1:0,air:side==='A'?1:2,sout:0,nav:2};
       const opts=list.filter(o=>w[o.def.fam]>0); let tot=opts.reduce((a,o)=>a+w[o.def.fam],0), r=Math.random()*tot;
       for (const o of opts){ r-=w[o.def.fam]; if (r<=0){ pick=o; break; } } if (!pick) pick=opts[0]; }
     if (pick){ produce(side,pick.def,x,y); out.push([x,y]); } }

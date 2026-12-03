@@ -79,7 +79,7 @@ const REACT = {
   ['L\'épargner',[['tobias','surprise','Vous me laissez mes outils ?'],['serena','neutre','Je vous laisse vos questions. On en reparlera.'],['kessler','colere','Il va encore copier nos Titans.']]]],
  'Une lettre du père de Pip':[
   ['Répondre',[['pip','joie','Vous avez écrit ça à Papa ? Vraiment ?'],['varenko','neutre','Ne me faites pas mentir.']]],
-  ['Obéir',[['pip','tristesse','Papa a toujours le dernier mot. Même ici.'],['kessler','doute','Il se battait bien, pourtant.']]]],
+  ['Lui donner raison',[['pip','colere','Il peut écrire autant qu\'il veut. Je reste.'],['kessler','moqueur','Le gamin a du caractère. C\'est déjà ça.']]]],
  'La garnison de Fort Givre':[
   ['La laisser partir',[['gaspard','surprise','Mes hommes, libres ? … Je vous dois ça.'],['varenko','neutre','Qu\'ils racontent ce qu\'ils ont vu. La peur voyage plus vite que nous.']]],
   ['Prisonniers',[['varenko','neutre','Enfermez-les. Ils serviront de monnaie d\'échange.']]],
