@@ -355,3 +355,52 @@ epilogueLines = (old => function(){ const L=old(); let t=null, e='neutre';
 // archives : Gwen apparaît en pied
 openArchives = (old => function(tab){ const r=old(tab); try{ const src=pimg('gwen'); const pied=pimg('gwen','pied');
   for (const im of document.querySelectorAll('img')) if (im.src===src && im.style.width==='110px'){ im.src=pied; im.style.width='220px'; im.style.height='124px'; im.style.objectFit='cover'; im.style.objectPosition='center 20%'; } }catch(e){} return r; })(openArchives);
+
+// ======================= 1.13.1 : l'IA apprend le transport naval =======================
+function landComp(){ // composantes terrestres (pour l'infanterie)
+  const key=`${G.mapId}`; if (G._comp && G._compKey===key) return G._comp;
+  const def=UNITS['A-inf-1'], comp=new Int32Array(G.W*G.H).fill(-1); let n=0;
+  for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ if (comp[y*G.W+x]>=0 || costFor(def,x,y)==null) continue;
+    const q=[[x,y]]; comp[y*G.W+x]=n;
+    while (q.length){ const [a,b]=q.pop(); for (const [dx,dy] of DIRS){ const c=a+dx, d=b+dy; if (!inMap(c,d) || comp[d*G.W+c]>=0 || costFor(def,c,d)==null) continue; comp[d*G.W+c]=n; q.push([c,d]); } }
+    n++; }
+  G._comp=comp; G._compKey=key; return comp; }
+function aiNavalPhase(side){
+  const ships=G.units.filter(u=>u.side===side && !u.done && U(u).naval && U(u).trans); if (!ships.length) return;
+  const comp=landComp(), cid=(x,y)=>comp[y*G.W+x];
+  const isTarget=(x,y)=>(TINFO[G.map[y][x]].prop && G.own[y][x]!==side) || G.units.some(o=>o.side!==side && o.x===x && o.y===y && !U(o).naval && U(o).mt!=='air');
+  const targetComps=new Set(); for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (cid(x,y)>=0 && isTarget(x,y)) targetComps.add(cid(x,y));
+  if (!targetComps.size) return;
+  const ground=u=>!U(u).naval && U(u).mt!=='air';
+  const stranded=G.units.filter(u=>u.side===side && !u.done && ground(u) && !targetComps.has(cid(u.x,u.y)));
+  const waterNext=(set)=>{ const out=[]; for (const k of set){ const [x,y]=k.split(',').map(Number); for (const [dx,dy] of DIRS){ const a=x+dx, b=y+dy; if (inMap(a,b) && cid(a,b)<0) out.push([a,b]); } } return out; };
+  for (const s of ships){
+    const d=U(s); let goal=[];
+    if (s.cargo.length){ // livrer : vers la côte d'une île qui contient une cible
+      const land=new Set(); for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++){ const c=cid(x,y); if (targetComps.has(c) && c!==s.fromComp) land.add(x+','+y); }
+      goal=waterNext(land); }
+    else { // ramasser : vers des troupes bloquées sur une île sans cible
+      const near=stranded.filter(u=>!u.done && canCarry(s,u)); if (!near.length) continue;
+      const land=new Set(); for (const u of near){ land.add(u.x+','+u.y); for (const [dx,dy] of DIRS) if (inMap(u.x+dx,u.y+dy) && cid(u.x+dx,u.y+dy)===cid(u.x,u.y)) land.add((u.x+dx)+','+(u.y+dy)); }
+      goal=waterNext(land); }
+    if (!goal.length) continue;
+    const D=distMapFor(d, goal), R=reach(s); let best=null;
+    for (const k in R){ const r=R[k]; if (!r.end || r.load) continue; const v=D[k]; if (v==null) continue; if (!best || v<best.v) best={x:r.x,y:r.y,v}; }
+    if (best){ s.x=best.x; s.y=best.y; }
+    if (s.cargo.length){ // débarquer si la côte touche une île cible
+      for (const [dx,dy] of DIRS){ if (!s.cargo.length) break; const a=s.x+dx, b=s.y+dy; if (!inMap(a,b) || unitAt(a,b) || !targetComps.has(cid(a,b)) || cid(a,b)===s.fromComp) continue;
+        const c=s.cargo[0]; if (costFor(U(c),a,b)==null) continue; s.cargo.shift(); c.x=a; c.y=b; c.done=true; c.mvUsed=0; G.units.push(c); logMsg(`${U(c).n} débarque.`, side); } }
+    else { // embarquer les troupes qui peuvent atteindre le navire
+      for (const u of stranded){ if (u.done || !canCarry(s,u)) continue; const Ru=reach(u); const r=Ru[s.x+','+s.y]; if (!r || !r.load) continue;
+        G.units=G.units.filter(o=>o!==u); u.boardedNow=true; u.done=true; s.fromComp=cid(u.x,u.y); s.cargo.push(u); logMsg(`${U(u).n} embarque.`, side); } }
+    s.done=true; }
+}
+aiTurn = (old => async function(){ if (G && !G.over && G.turn==='A'){ try{ aiNavalPhase('A'); }catch(e){ console.warn(e); } refresh(); } return old(); })(aiTurn);
+// Retour aux Sternes : Brune fait débarquer des troupes tous les 4 jours
+startTurn = (old => function(side){ old(side); if (!G || G.over || side!=='A' || G.mapId!=='STE' || G.day%4!==0) return;
+  const key=`A-inf-${G.pal.A}`; let spots=[];
+  const green=(G.greenLeft||[]).map(k=>k.split(',').map(Number)).filter(([x,y])=>G.own[y][x]==='G');
+  if (green.length){ const [gx,gy]=green[Math.floor(Math.random()*green.length)]; spots=nearAround(gx,gy); }
+  else { const hq=hqOf('O'); if (hq) spots=nearAround(hq[0],hq[1]).filter(([x,y])=>dist(x,y,hq[0],hq[1])>=2); }
+  let n=0; for (const [x,y] of spots){ if (n>=2) break; if (!inMap(x,y)||unitAt(x,y)||costFor(UNITS[key],x,y)==null) continue; const u=addUnit(key,'A',x,y); u.done=true; n++; }
+  if (n) logMsg('Des troupes d\'Aldaria débarquent dans les Sternes !','A'); })(startTurn);
