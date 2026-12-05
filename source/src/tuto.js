@@ -18,7 +18,7 @@ const TUTO = {
  hiver:[['serena','neutre',"Neige : les unités terrestres ralentissent hors des routes."],['serena','determination',"Mais les rivières gèlent. L'infanterie passe partout. Les navires, eux, restent à quai."]],
  brouillard:[['veyne','neutre',"Brouillard. On ne voit que ce que nos unités voient. Avancez prudemment."]],
  retraite:[['varenko','neutre',"Ici, on ne gagne pas : on tient. Survivez jusqu'au dernier jour."],['varenko','neutre',"En fin de mission, une unité sur la Faille peut évacuer."],['varenko','neutre',"Tout bâtiment que vous laissez servira l'ennemi. Détruisez-le avant de partir."]],
- retraite8:[['varenko','neutre',"Ici, tenir ne suffit pas. À partir du jour 7, faites passer au moins cinq unités par la Faille."],['varenko','neutre',"L'entrepôt d'armes d'abord. Chaque autre bâtiment brûlé sera récompensé."]],
+ retraite8:[['varenko','neutre',"Ici, tenir ne suffit pas. À partir du jour 6, faites passer au moins quatre unités par la Faille. Cinq, avec l'entrepôt brûlé, et Pip a une chance de s'en sortir."],['varenko','neutre',"L'entrepôt d'armes d'abord. Chaque autre bâtiment brûlé sera récompensé."]],
  brulerTout:[['varenko','neutre',"Ici, personne ne part. On tient, et on ne laisse rien derrière nous."],
         ['varenko','determination',"Cinq bâtiments en cendres au minimum. Choisissez bien le moment : chaque bâtiment brûlé ne rapporte plus rien."],
         ['varenko','neutre',"Une infanterie sur l'un de nos bâtiments peut le détruire."]],

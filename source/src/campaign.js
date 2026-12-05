@@ -15,7 +15,7 @@ const MIS = {
  M5A:['Le Pont de Hautbrune',1,'kessler','brune','M5A','automne',0], M5B:['Les Marais de Grisaille',1,'pip','gaspard','M5B','automne',0],
  M6:['Les Forges de Grell',1,'serena','tobias','M6','automne',0],
  M7A:['Fort Givre',1,'varenko','gaspard','M7A','hiver',0,{msg:1}], M7B:['La Baie des Brumes',1,'veyne','corwin','M7B','hiver',1,{msg:1}],
- M8:['Le Retour de flamme',1,'pip','brune','M8','hiver',0,{hold:10,evac:7,waves:[3,6,9],aggr:1,minEvac:5,wave:4,noProd:1}],
+ M8:['Le Retour de flamme',1,'pip','brune','M8','hiver',0,{hold:10,evac:6,waves:[3,6,9],aggr:1,minEvac:4,wave:3,noProd:1}],
  M9A:["Les Carrières d'Orbe",2,'kessler','gaspard','M9A','printemps',0], M9B:['Le Sanctuaire des Brumes',2,'serena','odran','M9B','printemps',1],
  M10:['Libération de Pip',2,'varenko','brune','M10','printemps',1,{prison:1}], M10bis:['La Forêt de Cendres',2,'veyne','gaspard','M10bis','printemps',1],
  M11A:["L'Archipel des Sternes",2,'veyne','corwin','M11A','ete',1], M11B:['Montclair',2,'kessler','gaspard','M11B','ete',0],
@@ -156,6 +156,7 @@ function missionCfg(id){
   if (C.f.reserveVeyne && (id==='M17A'||id==='M17B')){ const x=armyO.find(x=>x[0]==='inf'); if (x) x[1]=Math.max(1,x[1]-1); }
   let fA = F.f[1]; if (C.f.corwinRage && aGenFor(id)==='corwin' && ['M17A','M19B','M22A'].includes(id)) fA+=2000;
   if (C.f.entSaisi && arc<=2 && id!=='M8') fA=Math.round(fA*1.1/100)*100; // l'entrepôt d'armes est tombé aux mains d'Aldaria
+  if (id==='M10' && C.f.m8Rate){ fA+=2000; const i2=armyA.find(x=>x[0]==='inf'); if (i2) i2[1]+=2; } // retraite de M8 en déroute : prison mieux gardée
   if (id==='M20bis' && C.resp.brune>=7) obj.escortSafe=1;
   if (/^M21/.test(id) && C.f.infoDefenses) var visO=1;
   return {map, season:m[5], fog:!!m[6], genO:oGenFor(id), genA:aGenFor(id), palO:Math.max(1,arc), palA:Math.max(1,arc), fundsO:fO, fundsA:fA, armyO, armyA, obj,

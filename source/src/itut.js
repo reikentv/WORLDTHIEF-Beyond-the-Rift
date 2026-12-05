@@ -13,7 +13,7 @@ const ITUT = {
     {w:'varenko',e:'determination',t:"L'évacuation est ouverte. Amène une unité sur la case qui clignote et choisis « Évacuer ».",tiles:()=>G.faille.length?G.faille:[...Array(G.H).keys()].map(y=>[0,y]),done:()=>(G.evac||0)>0}],
   retraite8:[
     {w:'varenko',e:'neutre',t:"L'entrepôt d'armes d'abord : amène une infanterie dessus et choisis « Brûler l'entrepôt d'armes ».",tiles:()=>{ const o=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='entrepot') o.push([x,y]); return o; },done:()=>!!G.entBurned||G.day>=(G.obj.evac||99)},
-    {w:'varenko',e:'determination',t:"À partir du jour 7, fais passer au moins cinq unités par la Faille (« Évacuer »). Chaque autre bâtiment brûlé sera récompensé.",tiles:()=>G.faille,done:()=>(G.evac||0)>=(G.obj.minEvac||5)}],
+    {w:'varenko',e:'determination',t:"À partir du jour 6, fais passer au moins quatre unités par la Faille (« Évacuer »). Cinq, et l'entrepôt brûlé, pour que Pip s'en sorte. Chaque autre bâtiment brûlé sera récompensé.",tiles:()=>G.faille,done:()=>(G.evac||0)>=(G.obj.minEvac||5)}],
   air:[
     {w:'@gen',e:'neutre',t:"Une Base aérienne est à nous. Elle produit les unités aériennes et rapporte 2 000 par tour.",tiles:()=>{ const o=[]; for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (G.map[y][x]==='base'&&G.own[y][x]==='O') o.push([x,y]); return o; },done:()=>IT.tick>12},
     {w:'@gen',e:'determination',t:"Les unités aériennes survolent tout : montagnes, rivières, mer. Seuls l'anti-aérien et les autres avions peuvent les toucher.",done:()=>IT.tick>14},

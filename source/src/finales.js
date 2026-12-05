@@ -261,3 +261,28 @@ aiPowerChoice = function(side){
   if (canPower(side,'g')) return useful('g') ? 'g' : null;     // jauge pleine : on garde pour le grand
   if (canPower(side,'p') && G.meter[side] < G.gmax[side]*.75 && useful('p')) return 'p';
   return null; };
+
+// ---------- 1.12.4 : bouton « Recommencer » en mission ----------
+const NO_RESTART = ['LAB','ATL'];   // missions à une seule tentative
+const canRestart = () => !!(G && !G.over && CAMP && C && C.cur && !REPLAY && !NO_RESTART.includes(C.cur) && !/^P\d/.test(C.cur) && !(typeof isLib==='function' && isLib(C.cur)));
+$('brestart').onclick=()=>{ if (!canRestart() || st.busy || G.turn!=='O') return;
+  const id=C.cur;
+  choose('Recommencer la mission ?', 'La partie en cours sera effacée. Ça ne compte pas comme une défaite.', [
+    ['Recommencer', ()=>{ G.over=true; hideMenu(); st.sel=null; st.mode='idle'; st.busy=false; startMission(id); }],
+    ['Annuler', ()=>{}]]); };
+refresh = (old => function(...a){ const r=old.apply(this,a); try{ $('brestart').style.display = canRestart() ? '' : 'none'; }catch(e){} return r; })(refresh);
+
+// ---------- 1.12.4 : mode « Toutes les missions » (campagne finie au moins une fois) ----------
+openReplay = function(){
+  const box=$('rpList'); box.innerHTML='';
+  const all=[]; for (const s of ROUTE){ if (typeof s!=='string'){ all.push(...s); continue; } if (s[0]!=='#') all.push(s); }
+  for (const extra of ['M10bis','M20bis']) if (MIS[extra] && !all.includes(extra)){ const i=all.indexOf(extra.replace('bis','')); all.splice(i+1,0,extra); }
+  let arc=0;
+  for (const id of all){ if (!MIS[id] || /^F/.test(id)) continue;
+    if (MIS[id][1]!==arc){ arc=MIS[id][1]; const h=document.createElement('div'); h.className='small'; h.style.cssText='margin:8px 0 4px;opacity:.8'; h.textContent=ARC_NOM[arc]; box.appendChild(h); }
+    const b=document.createElement('button'); b.textContent=`${C.done.includes(id)?'✓ ':''}${id} — ${MIS[id][0]}`; b.style.cssText='display:block;width:100%;text-align:left;margin-bottom:4px';
+    b.onclick=()=>{ hide('mreplay'); REPLAY=true; startMission(id); }; box.appendChild(b); }
+  show('mreplay');
+};
+$('hqReplay').onclick=()=>{ hide('mhq'); openReplay(); };
+{ const _o=openHQ; openHQ=function(){ _o(); $('hqReplay').textContent='Toutes les missions'; }; }

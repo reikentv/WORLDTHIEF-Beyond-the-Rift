@@ -117,7 +117,13 @@ const AFTER = {
    ['La laisser partir',()=>{ brut(-3); resp('gaspard',1); }],
    ['Prisonniers',()=>{}],
    ['Exécuter',()=>{ brut(6); loy('kessler',dn(1)); resp('gaspard',-3); }]],'varenko'); },
- M8: async()=>{ await m8Recompense(); await playScene('M8','apres'); C.st.pip='captif'; C.captive='pip'; C.captiveSince=0; loy('pip',-10); await tuto('captif'); },
+ M8: async()=>{ await m8Recompense();
+   if (C.f.m8Tier==='excellent'){ C.f.pipEchappe=true; loy('pip',-3);
+     return playLines([say('pip','Attendez-moi ! Attendez !','peur'), narr('Pip plonge dans la Faille au dernier moment, les cavaliers de Brune sur les talons.'),
+       say('kessler','Le gamin s\'en est sorti !','joie'), say('varenko','De justesse. La prochaine fois, partez plus tôt.','neutre'), say('pip','… Merci de m\'avoir attendu.','doute')]); }
+   await playScene('M8','apres');
+   if (C.f.m8Tier==='rate'){ C.f.m8Rate=true; await playLines([narr('La retraite a tourné à la déroute. Aldaria garde Pip sous bonne garde.')]); }
+   C.st.pip='captif'; C.captive='pip'; C.captiveSince=0; loy('pip',-10); await tuto('captif'); },
  M9B: async()=>{ await choose('Le Sanctuaire des Brumes','Le sanctuaire est à nous.',[
    ['Épargner le sanctuaire',()=>{ brut(-3); loy('serena',up(1)); resp('odran',1); gainRev('R25'); }],
    ['Le raser',()=>{ brut(3); loy('kessler',up(1)); resp('odran',-3); }]],'serena'); },
@@ -270,6 +276,11 @@ async function startMission(id){
 function campaignGameEnd(){
   const id=C.cur; const won=G.winner==='O';
   if (REPLAY){ setTimeout(async()=>{ await playLines([narr(won?'Mission réussie à nouveau.':'Mission perdue.'), ...vdLine(G.gen.O,won)]); REPLAY=false; CAMP=false; C.cur=null; C.mid=null; saveC(); openHQ(); },600); return; }
+  if (id==='M8' && !REPLAY){ // la retraite ne se perd jamais : le résultat décide de la suite
+    const tier = G.entBurned && G.evac>=5 ? 'excellent' : G.evac>=4 ? 'correct' : 'rate'; C.f.m8Tier=tier;
+    setTimeout(async()=>{ stat('missions'); await playLines([...vdLine(G.gen.O, tier!=='rate')]);
+      await showResult(tier!=='rate', {excellent:'Retraite réussie — ',correct:'Retraite terminée — ',rate:'Retraite en déroute — '}[tier]+MIS[id][0]);
+      CAMP=false; missionWon(id); },600); return; }
   setTimeout(async()=>{
     stat(won?'missions':'defaites');
     if (won){ const why=G.why==='escorte'?'Les réfugiés sont à l\'abri !':G.why==='machine'?'La machine est détruite !':G.why==='convoi'?'Le convoi est arrêté !':G.why==='hold'?'Mission tenue !':G.why==='prison'?'La prison est prise !':'Victoire !';
