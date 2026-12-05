@@ -8,7 +8,7 @@ function newGame(cfg){
   const M = MAPS[cfg.map], H = M.grid.length, W = M.grid[0].length;
   const map = [], own = [];
   for (let y=0;y<H;y++){ map.push([]); own.push([]);
-    for (let x=0;x<W;x++){ map[y].push(LET[M.grid[y][x]]||'plaine'); own[y].push(M.own[x+','+y]==='O'?'O':M.own[x+','+y]==='A'?'A':null); } }
+    for (let x=0;x<W;x++){ map[y].push(LET[M.grid[y][x]]||'plaine'); own[y].push(M.own[x+','+y]==='O'?'O':M.own[x+','+y]==='A'?'A':M.own[x+','+y]==='G'?'G':null); } }
   if (cfg.parity && typeof parityBuildings==='function') parityBuildings(map, own, W, H);
   if (cfg.mapFix) cfg.mapFix(map, own, W, H);
   // cartes maritimes : si Aldaria a un port, Ostral commence avec le port neutre le plus proche de son QG
