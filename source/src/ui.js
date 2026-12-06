@@ -43,7 +43,7 @@ function computeMarks(){
     for (const k in hit) m.push([k,'rgba(255,60,60,.28)']);
   }
   if (u && st.mode==='target'){ for (const e of targetsFrom(u,u.x,u.y)) m.push([e.x+','+e.y,'rgba(255,60,60,.5)']); }
-  if (st.mode==='unload' && st.unload) for (const [x,y] of unloadSpots(st.unload.t, st.unload.t.cargo[0])) m.push([x+','+y,'rgba(240,200,80,.55)']);
+  if (st.mode==='unload' && st.unload) for (const [x,y] of unloadSpots(st.unload.t, st.unload.c||st.unload.t.cargo[0])) m.push([x+','+y,'rgba(240,200,80,.55)']);
   if (st.mode==='pick' && st.pick){
     const P=st.pick.P;
     if (P.zone && st.hover) for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (dist(x,y,st.hover.x,st.hover.y)<=P.zone) m.push([x+','+y,'rgba(240,200,80,.3)']);
@@ -149,7 +149,7 @@ function placeBubble(){
 function hideMenu(){ $('menu').style.display='none'; }
 function showMenu(items){
   const m=$('menu'); m.innerHTML='';
-  for (const [label,fn,cls] of items){ const b=document.createElement('button'); b.textContent=label; if (cls) b.className=cls; b.onclick=e=>{ e.stopPropagation(); fn(); }; m.appendChild(b); }
+  for (const [label,fn,cls] of items){ const b=document.createElement('button'); b.textContent=label; if (cls==='dis') b.disabled=true; else if (cls) b.className=cls; b.onclick=e=>{ e.stopPropagation(); fn(); }; m.appendChild(b); }
   const r=cv.getBoundingClientRect(), w=$('mapwrap').getBoundingClientRect(), sc=$('mapwrap');
   let left=r.left-w.left+sc.scrollLeft+(st.sel.x+1)*T*VIEW.scale+6, top=r.top-w.top+sc.scrollTop+st.sel.y*T*VIEW.scale;
   m.style.display='flex';
@@ -160,25 +160,32 @@ function cancel(){
   if (st.busy) return;
   if (st.mode==='pick'){ st.mode='idle'; st.pick=null; refresh(); return; }
   if (st.mode==='target'){ st.mode='action'; openActionMenu(); return; }
-  if (st.mode==='unload'){ st.mode='action'; st.unload=null; openActionMenu(); return; }
+  if (st.mode==='unload'){ const t=st.unload.t; st.mode='action'; st.unload=null; if (t.unloaded) unloadMenu(t); else openActionMenu(); return; }
+  if (st.mode==='action' && st.sel && st.sel.unloaded){ endAfterUnload(st.sel); return; }
   if (st.mode==='action' && st.sel && st.sel.atkN){ finishUnit(st.sel); return; } // après une 1re attaque (Feu à volonté) : on termine
   if (st.mode==='action' && st.pending){ st.sel.x=st.pending.x; st.sel.y=st.pending.y; st.sel.mvUsed=st.pending.mv; st.pending=null; }
   st.sel=null; st.mode='idle'; st.R=null; st.path=null; hideMenu(); refresh();
 }
-function waitUnit(){ hideMenu(); st.pending=null; st.sel=null; st.mode='idle'; st.R=null; st.path=null; refresh(); }
+function waitUnit(){ hideMenu(); if (st.sel) st.sel.unloaded=false; st.pending=null; st.sel=null; st.mode='idle'; st.R=null; st.path=null; refresh(); }
 function finishUnit(u){
-  hideMenu();
+  hideMenu(); u.unloaded=false;
   if (u.rejoue && !u.extra && G.units.includes(u)){ u.extra=true; u.rejoue=false; u.done=false; u.mvUsed=0; u.atkN=0; logMsg(`${U(u).n} rejoue (Rouleau compresseur) !`,'O'); }
   else u.done=true;
   st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); checkWin();
 }
+function startUnload(u,c){ st.mode='unload'; st.unload={t:u,c}; hideMenu(); refresh(); }
+// choix de l'unité à faire descendre ; après un premier débarquement, le transporteur ne revient plus en arrière
+function unloadMenu(u){ st.sel=u; const items=u.cargo.map(c=>[`${U(c).n} (${disp(c.hp)} PV)`,()=>startUnload(u,c),unloadSpots(u,c).length?null:'dis']);
+  items.push(u.unloaded?[mvOf(u)-(u.mvUsed||0)>0?'Attendre':'Terminer',()=>endAfterUnload(u)]:['Retour',()=>openActionMenu()]);
+  st.mode='action'; showMenu(items); }
+function endAfterUnload(u){ if (mvOf(u)-(u.mvUsed||0)>0) waitUnit(); else finishUnit(u); }
 function openActionMenu(){
   const u=st.sel, items=[];
   const moved = (u.mvUsed||0)>0;
   const canFire = !(isIndirect(u) && moved);
   if (canFire && targetsFrom(u,u.x,u.y).length) items.push(['Attaquer',()=>{ st.mode='target'; hideMenu(); refresh(); },'red']);
   if (canCapture(u,u.x,u.y)) items.push(['Capturer',()=>{ sfx('capture'); capture(u); terrainDirty=true; finishUnit(u); },'gold']);
-  if (u.cargo.length && unloadSpots(u,u.cargo[0]).length) items.push(['Débarquer',()=>{ st.mode='unload'; st.unload={t:u}; hideMenu(); refresh(); }]);
+  if (u.cargo.some(c=>unloadSpots(u,c).length)) items.push(['Débarquer',()=>{ if (u.cargo.length===1) startUnload(u,u.cargo[0]); else unloadMenu(u); }]);
   if (G.obj.evac && G.day>=G.obj.evac && (G.map[u.y][u.x]==='faille' || (!G.faille.length && u.x===0))) items.push(['Évacuer',()=>{ G.units=G.units.filter(z=>z!==u); G.evac++; logMsg(`${U(u).n} évacue par la Faille.`,'O'); hideMenu(); st.sel=null; st.mode='idle'; st.R=null; st.pending=null; refresh(); checkWin(); },'gold']);
   const tt=G.map[u.y][u.x]; if ((G.obj.evac || G.obj.minBurn) && U(u).cap && TINFO[tt].prop && tt!=='qg' && G.own[u.y][u.x]==='O') items.push([tt==='entrepot'?"Brûler l'entrepôt d'armes":'Détruire le bâtiment',()=>{ if (G.map[u.y][u.x]==='entrepot') G.entBurned=true; G.map[u.y][u.x]='ruines'; G.own[u.y][u.x]=null; G.burned++; terrainDirty=true; logMsg('Terre brûlée : bâtiment détruit.','O'); finishUnit(u); },'red']);
   if (G.obj.march && G.map[u.y][u.x]==='faille') items.push([u.cargo.length?'Traverser la Faille (avec les passagers)':'Traverser la Faille',()=>crossFaille(u),'gold']);
@@ -218,9 +225,10 @@ cv.addEventListener('click', async e=>{
     if (u && u.side!=='O' && targetsFrom(st.sel,st.sel.x,st.sel.y).includes(u)) await doAttack(st.sel,u);
     return; }
   if (st.mode==='unload'){
-    const t=st.unload.t; const spots=unloadSpots(t,t.cargo[0]);
-    if (spots.some(([a,b])=>a===x&&b===y)){ const c=t.cargo.shift(); c.x=x; c.y=y; c.done=!!c.boardedNow; c.mvUsed=0; G.units.push(c); logMsg(`${U(c).n} débarque.`,'O');
-      if (t.cargo.length && unloadSpots(t,t.cargo[0]).length) return; st.unload=null; finishUnit(t); }
+    const t=st.unload.t, c=st.unload.c||t.cargo[0]; const spots=unloadSpots(t,c);
+    if (spots.some(([a,b])=>a===x&&b===y)){ t.cargo.splice(t.cargo.indexOf(c),1); c.x=x; c.y=y; c.done=!!c.boardedNow; c.mvUsed=0; G.units.push(c); logMsg(`${U(c).n} débarque.`,'O');
+      t.unloaded=true; st.pending=null; st.unload=null;
+      if (t.cargo.some(o=>unloadSpots(t,o).length)){ unloadMenu(t); refresh(); return; } finishUnit(t); }
     return; }
 });
 // déplacement vers (x,y) le long du trait dessiné (ou du plus court chemin)

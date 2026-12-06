@@ -34,6 +34,7 @@ const _ookay=$('ookay').onclick; $('ookay').onclick=()=>{ OPT.admin=$('oadmin').
     ['Poser une unité…',()=>placeMenu()],
     ['Changer la saison…',()=>seasonMenu()],
     ...(CAMP && C ? [['Régler la loyauté…',()=>loyMenu()],['Sauter à une mission…',()=>jumpMenu()]] : []),
+    ...(C && (C.done||[]).some(k=>MIS[k]&&MAPS[mapFor(k)]) ? [['Rejouer une mission terminée…',()=>replayMenu()]] : []),
     ['Victoire immédiate',()=>end('O')],
     ['Défaite immédiate',()=>end('A')]];
   const fill=()=>{ const L=$('cheatL'); L.innerHTML=''; for (const [n,f] of list()){ const x=document.createElement('button'); x.textContent=n; x.onclick=()=>{ f(); sfx('clic'); if (G) refresh(); if ($('mcheat').classList.contains('on') && !$('cheatL').dataset.sub) fill(); }; L.appendChild(x); } };
@@ -45,6 +46,8 @@ const _ookay=$('ookay').onclick; $('ookay').onclick=()=>{ OPT.admin=$('oadmin').
   function seasonMenu(){ sub(sel('chSea',[['printemps','Printemps'],['ete','Été'],['automne','Automne'],['hiver','Hiver']]),()=>{ G.season=$('chSea').value; terrainDirty=true; }); setTimeout(()=>{ if ($('chSea')) $('chSea').value=G.season; }); }
   function loyMenu(){ sub(OGENS.filter(g=>C.loy[g]!=null).map(g=>`<label style="display:flex;justify-content:space-between;gap:8px">${NOMS[g]||g}<input type="number" min="0" max="100" id="chL_${g}" value="${C.loy[g]}" style="width:70px"></label>`).join(''),
     ()=>{ for (const g of OGENS) if ($('chL_'+g)) C.loy[g]=Math.max(0,Math.min(100,+$('chL_'+g).value||0)); saveC(); }); }
+  function replayMenu(){ sub(sel('chRep',C.done.filter(k=>MIS[k]&&MAPS[mapFor(k)]).map(k=>[k,MIS[k][0]+' ('+k+')']))+'<p class="small" style="margin:4px 0">Hors campagne : la loyauté, les choix et la progression ne changent pas.</p>',
+    ()=>{ const id=$('chRep').value; hide('mcheat'); if (G) G.over=true; if (C) C.cur=null; REPLAY=true; startMission(id); }); }
   function jumpMenu(){ sub(sel('chMis',Object.keys(MIS).filter(k=>MAPS[MIS[k][4]]).map(k=>[k,k+' — '+MIS[k][0]])),()=>{ const id=$('chMis').value; hide('mcheat'); G.over=true; CAMP=true; C.cur=null; startMission(id); }); }
   // pose d'unité : le prochain clic sur une case libre
   cv.addEventListener('click', e=>{ if (!G || !G.cheatPlace) return; e.stopImmediatePropagation(); const t=tileFromEvent(e);

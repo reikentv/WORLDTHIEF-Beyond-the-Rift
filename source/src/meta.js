@@ -345,7 +345,7 @@ async function openRoute(){
   for (const id of o){ const m=MIS[id];
     const card=document.createElement('div'); card.className='rc'+(id.endsWith('C')?' secret':'')+(/^M(10|20)$/.test(id)?' secret':'');
     const og=oGenFor(id), ag=aGenFor(id);
-    card.innerHTML=`<div class="rt">${/^M(10|20)$/.test(id)?'⛓ Libération':id.endsWith('C')?'★ Mission secrète':'Lieu '+id.slice(-1)}</div><b>${m[0]}</b>
+    card.innerHTML=`<div class="rt">${/^M(10|20)$/.test(id)?'⛓ Libération':id.endsWith('C')?'★ Mission secrète':SIDE_TAG[id]||'Lieu '+id.slice(-1)}</div><b>${m[0]}</b>
       <div class="rg"><img src="${portrait(og)}"><span>contre</span><img src="${pimg(ag)}"></div>
       <div class="small">${GEN[og].n} contre ${NOMS[ag]}<br>${SEASONN[m[5]]}${m[6]?' · Brouillard':''} · ${(MAPS[mapFor(id)].grid[0].length)} × ${MAPS[mapFor(id)].grid.length}</div>`;
     const mini=document.createElement('canvas'); drawMini(mini, mapFor(id), m[5]); card.appendChild(mini);

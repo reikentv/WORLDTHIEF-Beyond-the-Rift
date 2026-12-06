@@ -119,11 +119,13 @@ function wmDraw(){
   const R=regionRect(arc); const all=Object.keys(PLACE).filter(id=>(kind==='O')===/^P/.test(id) && MIS[id] && !/^F/.test(id));
   WM.marks=[];
   const ALLM=OPT.admin&&OPT.allMis;
-  for (const id of all){ const p=PLACE[id], px=p[0]*S, py=p[1]*S; if (kind==='A' && !WM.final && px<R.x0 && !ALLM) continue;
+  const taken=new Map(); for (const id of [...done,...ch]){ const p=placeOf(id); if (p) taken.set(p[0]+','+p[1],1); }
+  for (const id of all){ const p=PLACE[id]; let px=p[0]*S; const py=p[1]*S; if (kind==='A' && !WM.final && px<R.x0 && !ALLM) continue;
     const isDone=done.includes(id); if (isDone || ch.includes(id)) continue;
     // missions des arcs suivants : cachées
     if (kind==='A' && !WM.final && arcOfMission(id)>arc && !ALLM) continue;
-    if (C.done.some(d=>d!==id && PLACE[d] && PLACE[d][0]===p[0]&&PLACE[d][1]===p[1])) continue;
+    if (!ALLM && C.done.some(d=>d!==id && PLACE[d] && PLACE[d][0]===p[0]&&PLACE[d][1]===p[1])) continue;
+    if (ALLM){ const k=p[0]+','+p[1], n=taken.get(k)||0; px+=n*12*sz; taken.set(k,n+1); } // triche : missions au même endroit, légèrement décalées
     // embranchement : la mission qu'on n'a pas prise devient une croix rouge (Aldaria)
     if (wmSkipped(id)){ const cr=(w,c)=>{ x.strokeStyle=c; x.lineWidth=w; x.lineCap='round'; x.beginPath(); const r=4.5*sz+2; x.moveTo(px-r,py-r); x.lineTo(px+r,py+r); x.moveTo(px+r,py-r); x.lineTo(px-r,py+r); x.stroke(); };
       cr(5*sz+2,'#1a1424'); cr(2.6*sz+1,'#e0463a'); x.lineCap='butt';
@@ -163,7 +165,7 @@ function wmConquest(kind,done){ const key=kind+done.join(','); if (WMC.key===key
 // ---------- interactions ----------
 function wmPick(ev){ const c=$('wm'), r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1, v=WM.view, {w,h}=canvasSize();
   const mx=(ev.clientX-r.left)*dpr, my=(ev.clientY-r.top)*dpr; const wx=(mx-w/2)/v.z+v.cx, wy=(my-h/2)/v.z+v.cy;
-  let best=null; for (const m of WM.marks||[]){ const d=Math.hypot(m.px-wx,m.py-wy)*v.z; if (d<22*dpr && (!best||d<best.d)) best={...m,d}; } return {best,mx,my,wx,wy}; }
+  let best=null; for (const m of WM.marks||[]){ const d=Math.hypot(m.px-wx,m.py-wy)*v.z; if (d<22*dpr && (!best||(m.kind==='choix')>(best.kind==='choix')||((m.kind==='choix')===(best.kind==='choix')&&d<best.d))) best={...m,d}; } return {best,mx,my,wx,wy}; }
 function wmTip(ev){ const {best}=wmPick(ev); const tip=$('wmTip'); if (!best || WM.anim){ tip.style.display='none'; $('wm').style.cursor=''; return; }
   const id=best.id, m=MIS[id]; const og=best.kind==='choix'?oGenFor(id):null, ag=best.kind==='choix'?aGenFor(id):null;
   tip.innerHTML = `<div class="small">${best.kind==='choix'?'PROCHAIN LIEU':best.kind==='fait'?'MISSION ACCOMPLIE':best.kind==='rate'?'NON CHOISIE':'PLUS TARD'}${OPT.admin&&OPT.allMis&&best.kind!=='choix'?' · <span style="color:var(--gold)">Triche : clic pour la jouer</span>':''} · ${SEASONN[m[5]]||''}</div><b>${nameOf(id)}</b>${og?`<div style="color:#c8b8ff">${GEN[og].n} contre ${NOMS[ag]||ag}</div><div style="color:var(--gold)">Clic pour lancer la mission</div>`:''}`;
@@ -210,7 +212,7 @@ openHQ = function(){
   $('hqNext').textContent = ch.length>1 ? 'CHOISIS LE PROCHAIN LIEU' : s==='#FIN' ? 'MISSION FINALE' : 'PROCHAINE MISSION';
   for (const id of ch){ const m=MIS[id]; const og=oGenFor(id), ag=aGenFor(id);
     const card=document.createElement('div'); card.tabIndex=0; card.className='rc'+(id.endsWith('C')||/^M(10|20)$/.test(id)?' secret':'');
-    const tag = /^P/.test(id)?'Prologue · mission '+id[1] : /^M(10|20)$/.test(id)?'⛓ Libération':id.endsWith('C')?'★ Mission secrète':/^F/.test(id)?'Mission finale':ch.length>1?'Lieu '+id.slice(-1):'Mission';
+    const tag = /^P/.test(id)?'Prologue · mission '+id[1] : /^M(10|20)$/.test(id)?'⛓ Libération':id.endsWith('C')?'★ Mission secrète':SIDE_TAG[id]?SIDE_TAG[id]:/^F/.test(id)?'Mission finale':ch.length>1?'Lieu '+id.slice(-1):'Mission';
     card.innerHTML=`<div class="rt">${tag}</div><b>${m[0]}</b><div class="rg"><img src="${portrait(og)}"><span>contre</span>${GEN[ag]&&GEN[ag].none?`<span class="m">${NOMS[ag]||GEN[ag].n}</span>`:`<img src="${pimg(ag)}">`}</div>
       <div class="small">${GEN[og].n} contre ${NOMS[ag]||ag}<br>${SEASONN[m[5]]}${m[6]?' · Brouillard':''} · ${MAPS[mapFor(id)].grid[0].length} × ${MAPS[mapFor(id)].grid.length}</div>`;
     const mini=document.createElement('canvas'); drawMini(mini, mapFor(id), m[5]); card.appendChild(mini);

@@ -14,7 +14,7 @@ const MIS = {
  M4A:["L'Abbaye des Étoiles",1,'serena','odran','M4A','ete',0], M4B:['La Route du Sel',1,'varenko','corwin','M4B','ete',0,{convoy:1}],
  M5A:['Le Pont de Hautbrune',1,'kessler','brune','M5A','automne',0], M5B:['Les Marais de Grisaille',1,'pip','gaspard','M5B','automne',0],
  M6:['Les Forges de Grell',1,'serena','tobias','M6','automne',0],
- M7A:['Fort Givre',1,'varenko','gaspard','M7A','hiver',0,{msg:1}], M7B:['La Baie des Brumes',1,'veyne','corwin','M7B','hiver',1,{msg:1}],
+ M7A:['Fort Givre',1,'varenko','gaspard','M7A','hiver',0,{msg:1,noBuild:1,renfO:4}], M7B:['La Baie des Brumes',1,'veyne','corwin','M7B','hiver',1,{msg:1}],
  M8:['Le Retour de flamme',1,'pip','brune','M8','hiver',0,{hold:10,evac:6,waves:[3,6,9],aggr:1,minEvac:4,wave:3,noProd:1}],
  M9A:["Les Carrières d'Orbe",2,'kessler','gaspard','M9A','printemps',0], M9B:['Le Sanctuaire des Brumes',2,'serena','odran','M9B','printemps',1],
  M10:['Libération de Pip',2,'varenko','brune','M10','printemps',1,{prison:1}], M10bis:['La Forêt de Cendres',2,'veyne','gaspard','M10bis','printemps',1],

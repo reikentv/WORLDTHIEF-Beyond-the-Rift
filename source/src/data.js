@@ -4,7 +4,7 @@ const T = 16;
 // monnaies : Ostral compte en Noyaux, Aldaria en Écus
 const CUR = {O:'Noyaux', A:'Écus'};
 const money = (n, side='O') => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+' '+CUR[side];
-const VERSION = '1.13.2';
+const VERSION = '1.13.3';
 
 // --- terrains : lettre -> type ---
 const LET = {'.':'plaine','F':'foret','M':'montagne','R':'riviere','~':'mer','=':'route','#':'pont','b':'plage','w':'marais','r':'ruines','X':'faille',
@@ -126,7 +126,7 @@ const SPRITE_OF = {O:{inf:'legion',infl:'plasma',ecl:'moto',choc:'titan',art:'ra
 const GEN = {
  varenko:{n:'Maréchale Ilsa Varenko',side:'O',jauge:36000,passif:'Unités collées à un allié : +10 % de défense.',
    p:{n:'Feu à volonté',q:'Visez. Tirez. Recommencez.',d:'2 unités choisies peuvent attaquer deux fois ce tour.',pick:{n:2,own:1}},
-   g:{n:'Ordre Absolu',q:'Personne ne tombe sans ma permission.',d:'Formation : chaque unité collée à une unité alliée gagne +30 % de dégâts et +30 % de défense jusqu\'à son prochain tour.'},
+   g:{n:'Personne ne tombe',q:'Personne ne tombe sans ma permission.',d:'Aucune de ses unités ne peut être détruite (il lui reste au moins 1 PV) jusqu\'à son prochain tour.'},
    full:'Je suis prête. Donnez l\'ordre.'},
  kessler:{n:'Général Dorn Kessler',side:'O',jauge:30000,passif:'Charge : +10 % de dégâts si l\'unité s\'est déplacée avant d\'attaquer.',
    p:{n:'En avant !',q:'Debout, tout le monde ! On y va !',d:'+20 % de dégâts et +1 déplacement aux unités terrestres.'},
@@ -182,3 +182,5 @@ GEN.corwinO = {...GEN.corwin, n:'Corwin Vale (rallié à Ostral)', side:'O', img
 
 const SEASONS = ['printemps','ete','automne','hiver'];
 const SEASONN = {printemps:'Printemps',ete:'Été',automne:'Automne',hiver:'Hiver',cendre:'Saison morte'};
+
+const SIDE_TAG = {LAB:'◆ Mission annexe · facultative · disponible jusqu\'à la retraite du village', ATL:'◆ Mission annexe · facultative · disponible jusqu\'au pont', STE:'◆ Mission de Gwen', SUJ:'◆ Mission de Gwen'};

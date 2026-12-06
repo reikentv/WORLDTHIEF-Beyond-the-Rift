@@ -113,7 +113,7 @@ startTurn = (old => function(side){ old(side); if (!G || G.over) return;
   // la Sève ronge les sujets marqués
   let mort=false; if (side==='O') for (const u of G.units.slice()) if (U(u).marque){ u.hp-=10; if (u.hp<=0){ mort=true; G.units=G.units.filter(o=>o!==u); logMsg('Un sujet marqué s\'effondre, rongé par la Sève.','O'); } }
   if (side==='A' && G.obj.cycle && G.day%3===0) cycleReinforce();
-  if (side==='A' && G.mapId==='LAB') G.units.forEach(u=>{ if (u.side==='A') u.guard=[13,8]; });
+  if (side==='A' && G.mapId==='LAB') labGuardOrders();
   if (mort) checkWin();
 })(startTurn);
 // renforts d'Ilmara : un cycle de trois vagues qui recommence
@@ -132,7 +132,13 @@ aiPlan = (old => function(u){ const res=old(u); if (!u.guard) return res; const 
   for (const k in R){ const t=R[k]; if (!t.end||t.load||dist(t.x,t.y,gx,gy)>r) continue;
     for (const e of targetsFrom(u,t.x,t.y)){ const f=forecast(u,e,t.x,t.y); const s=U(e).cost*Math.min((f.lo+f.hi)/2,e.hp)/100+500; if (s>best.score) best={score:s,dest:[t.x,t.y],act:'attack',tgt:e}; }
     const s=-dist(t.x,t.y,gx,gy)*30+TINFO[G.map[t.y][t.x]].def*12; if (s>best.score) best={score:s,dest:[t.x,t.y],act:'wait'}; }
+  if (best.score===-1e9) for (const k in R){ const t=R[k]; if (!t.end||t.load||(unitAt(t.x,t.y)&&unitAt(t.x,t.y)!==u)) continue; const s=-dist(t.x,t.y,gx,gy)*30; if (s>best.score) best={score:s,dest:[t.x,t.y],act:'wait'}; }
   return {best, R}; })(aiPlan);
+// Laboratoire : 3 gardiens fixes ; les autres jouent normalement, sauf alerte (Ostral à 5 cases de la chaumière) : les 2 plus proches reviennent
+function labGuardOrders(){ const gid=G.labGuards||[];
+  for (const u of G.units) if (u.side==='A' && !gid.includes(u.id)) u.guard=null;
+  const alert=G.units.some(u=>u.side==='O' && dist(u.x,u.y,13,8)<=5);
+  if (alert) G.units.filter(u=>u.side==='A' && !gid.includes(u.id) && !U(u).naval).sort((a,b)=>dist(a.x,a.y,13,8)-dist(b.x,b.y,13,8)).slice(0,2).forEach(u=>u.guard=[13,8]); }
 // la forteresse des autres sujets est connue si Cendrecuve a parlé
 visibleSet = (old => function(side){ const V=old(side);
   if (side==='O' && G.revealFort) for (let y=5;y<=16;y++) for (let x=7;x<=16;x++) V.add(x+','+y);
@@ -152,7 +158,7 @@ objText = (old => function(){ const r=old(); const o=G.obj, s=[];
 
 // ======================= campagne =======================
 Object.assign(MIS, {
-  LAB:['Le Laboratoire de la Reine',1,'veyne','corwin','LAB','automne',0,{labo:1,waves:[3,5],wave:2}],
+  LAB:['Le Laboratoire de la Reine',1,'veyne','corwin','LAB','automne',0,{labo:1}],
   ATL:["L'Atelier royal",2,'serena','ilmara','ATL','printemps',1,{atelier:1,cycle:1}],
   STE:['Retour aux Sternes',3,'gwen','brune','STE','ete',1],
   SUJ:['Les autres sujets',3,'gwen','gaspard','SUJ','ete',1,{cells:1}]});
@@ -228,7 +234,8 @@ startMission = (old => async function(id){
   if (!G || !CAMP) return;
   if (id==='LAB'){ // garnison de l'îlot, gardes de Corwin
     for (const [x,y] of [[14,8],[13,9]]) if (!unitAt(x,y)){ const u=addUnit(`A-inf-${G.pal.A}`,'A',x,y); u.guard=[13,8]; }
-    G.units.forEach(u=>{ if (u.side==='A') u.guard=[13,8]; }); }
+    const free=G.units.filter(u=>u.side==='A'&&!u.guard).sort((a,b)=>dist(a.x,a.y,13,8)-dist(b.x,b.y,13,8)); if (free[0]) free[0].guard=[13,8];
+    G.labGuards=G.units.filter(u=>u.guard).map(u=>u.id); }
   if (id==='SUJ'){ if (C.f.cendrecuve==='interroge') G.revealFort=true;
     else for (const [cx,cy] of [[10,8],[10,14]]){ const s=nearAround(cx,cy).find(([x,y])=>inMap(x,y)&&!unitAt(x,y)&&costFor(UNITS[`A-infl-${G.pal.A}`],x,y)!=null); if (s) addUnit(`A-infl-${G.pal.A}`,'A',s[0],s[1]); } }
   terrainDirty=true; refresh();
@@ -366,7 +373,7 @@ function landComp(){ // composantes terrestres (pour l'infanterie)
     n++; }
   G._comp=comp; G._compKey=key; return comp; }
 function aiNavalPhase(side){
-  const ships=G.units.filter(u=>u.side===side && !u.done && U(u).naval && U(u).trans); if (!ships.length) return;
+  const ships=G.units.filter(u=>u.side===side && !u.done && U(u).naval && U(u).trans && !u.msg && !u.convoy); if (!ships.length) return;
   const comp=landComp(), cid=(x,y)=>comp[y*G.W+x];
   const isTarget=(x,y)=>(TINFO[G.map[y][x]].prop && G.own[y][x]!==side) || G.units.some(o=>o.side!==side && o.x===x && o.y===y && !U(o).naval && U(o).mt!=='air');
   const targetComps=new Set(); for (let y=0;y<G.H;y++) for (let x=0;x<G.W;x++) if (cid(x,y)>=0 && isTarget(x,y)) targetComps.add(cid(x,y));

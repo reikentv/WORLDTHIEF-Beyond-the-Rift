@@ -149,7 +149,6 @@ function techOf(u){
 }
 function atkMod(att, def){
   const s=att.side; let m=1;
-  if (pw(s,'varenko')==='g' && hasAdjAlly(att)) m += .3;
   const k=pw(s,'kessler'); if (k) m += k==='g'?.3:.2;
   if (G.eff.first===att.id) m+=.3;
   if (pw(s,'pipE')==='g' && U(att).fam==='inf') m+=.3;
@@ -165,7 +164,6 @@ function atkMod(att, def){
 function defMod(def){
   const s=def.side; let f=1;
   if (pw(s,'brune')==='g') f*=.8;
-  if (pw(s,'varenko')==='g' && hasAdjAlly(def)) f*=.7;
   if (pasOf(s)==='pipE' && U(def).fam==='inf') f*=.9;
   if (pasOf(s)==='varenko' && hasAdjAlly(def)) f*=.9;
   if (pw(s,'pipE')==='g' && U(def).fam==='inf') f*=.8;
@@ -219,15 +217,15 @@ function forecast(att, def, ax, ay){
   att.x=sx; att.y=sy; return {lo,hi,clo,chi};
 }
 function charge(side, v){ if (side==='A') v*=(G.mods.gaugeA||1); if (!G.power[side]) G.meter[side]=Math.min(G.gmax[side], G.meter[side]+v); }
-function hurt(def, d, by){ def.hp-=d; const v=U(def).cost*d/100; charge(by.side, v*.5); charge(def.side, v); }
+function hurt(def, d, by){ if (pw(def.side,'varenko')==='g' && def.hp-d<10) d=Math.max(0,def.hp-10); def.hp-=d; const v=U(def).cost*d/100; charge(by.side, v*.5); charge(def.side, v); }
 function attack(att, def){
   const res = {att,def,d1:0,d2:0,kill1:false,kill2:false, hp0a:att.hp, hp0d:def.hp};
   const d = Math.min(def.hp, calcDmg(att,att.hp,def,def.hp,Math.floor(Math.random()*10)));
-  hurt(def,d,att); res.d1=d;
+  hurt(def,d,att); res.d1=res.hp0d-def.hp;
   if (def.hp<=0){ kill(def, att); res.kill1=true; }
   else if (canCounter(att,def,att.x,att.y)){
     const d2 = Math.min(att.hp, calcDmg(def,def.hp,att,att.hp,Math.floor(Math.random()*10)));
-    hurt(att,d2,def); res.d2=d2; if (att.hp<=0){ kill(att, def); res.kill2=true; } }
+    hurt(att,d2,def); res.d2=res.hp0a-att.hp; if (att.hp<=0){ kill(att, def); res.kill2=true; } }
   return res;
 }
 // transport détruit : sur terre, les passagers sautent sur les cases libres voisines à mi-PV ; en mer, ils sombrent avec lui

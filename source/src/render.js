@@ -40,7 +40,7 @@ function spr(name, team, flip, palier){
 // orientation : chaque unité regarde vers l'ennemi, puis dans le sens de son dernier déplacement
 function faceLeft(u){ if (u.face) return u.face==='L'; const oR=(typeof ORIGHT==='undefined')?true:ORIGHT; return u.side==='O' ? oR : !oR; }
 function unitSprite(u, grey){
-  const d=U(u), base=u.machine?'machine':(u.convoy||u.escort)?'convoi':u.msg?'messager':SPRITE_OF[d.side][d.fam];
+  const d=U(u), base=u.machine?'machine':(u.convoy||u.escort)?'convoi':(u.msg&&!U(u).naval)?'messager':SPRITE_OF[d.side][d.fam];
   const tk=G.gen[u.side]==='emeutiers'?'GRIS':tintKey(u.side), left=faceLeft(u);
   const base2 = G.gen[u.side]==='emeutiers' ? (SPRITE_OF.O[d.fam]||base) : base;
   const c=spr(base2, tk, left, (u.machine||u.convoy||u.escort||u.msg)?0:d.pal);
