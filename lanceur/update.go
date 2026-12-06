@@ -15,7 +15,7 @@ import (
 )
 
 // Version du jeu embarquée dans le lanceur (comparée au dernier « release » GitHub).
-const Version = "1.13.1"
+const Version = "1.13.2"
 
 // Variant : "triche" pour la version avec le mode Admin (fixé à la compilation)
 var Variant = ""

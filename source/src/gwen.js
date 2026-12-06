@@ -404,3 +404,13 @@ startTurn = (old => function(side){ old(side); if (!G || G.over || side!=='A' ||
   else { const hq=hqOf('O'); if (hq) spots=nearAround(hq[0],hq[1]).filter(([x,y])=>dist(x,y,hq[0],hq[1])>=2); }
   let n=0; for (const [x,y] of spots){ if (n>=2) break; if (!inMap(x,y)||unitAt(x,y)||costFor(UNITS[key],x,y)==null) continue; const u=addUnit(key,'A',x,y); u.done=true; n++; }
   if (n) logMsg('Des troupes d\'Aldaria débarquent dans les Sternes !','A'); })(startTurn);
+
+// ---------- 1.13.2 : portraits de Gwen de la tête à la taille (format 4:3, cadre élargi) ----------
+{ const css=document.createElement('style');
+  css.textContent='#scene img.gw43,#bark img.gw43,#itut img.gw43,#chI.gw43,.gp img.gw43{aspect-ratio:4/3!important;width:auto!important;object-fit:contain!important;object-position:center bottom!important}';
+  document.head.appendChild(css);
+  const tails=new Set(Object.keys(PORTRAITS).filter(k=>/^gwen_/.test(k)&&k!=='gwen_pied').map(k=>PORTRAITS[k].slice(-48)));
+  const tag=im=>{ const s=im.getAttribute('src')||''; im.classList.toggle('gw43', s.length>48 && tails.has(s.slice(-48))); };
+  new MutationObserver(ms=>{ for (const m of ms){ if (m.type==='attributes' && m.target.tagName==='IMG') tag(m.target);
+    else for (const n of m.addedNodes||[]){ if (n.tagName==='IMG') tag(n); else if (n.querySelectorAll) n.querySelectorAll('img').forEach(tag); } } })
+    .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['src']}); }
